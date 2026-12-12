@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cadcompanion"
-version = "1.0.0"
+version = "1.1.0"
 description = "High-performance, popup-free AutoCAD Model Context Protocol (MCP) Server for AI Drafting"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -41,3 +41,10 @@ dependencies = [
 
 [project.scripts]
 cadcompanion = "autocad_mcp_server:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = [
+    "autocad_mcp_server.py",
+    "agent_preflight_guard.py",
+    "context_pruner.py",
+]

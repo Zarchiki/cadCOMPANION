@@ -1,38 +1,123 @@
 # cadCOMPANION
 
-High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** and AI Drafting Companion designed for Google Antigravity, Claude Desktop, and Gemini Enterprise.
+High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`FastMCP`, stdio transport, **43 tools**) and AI Drafting Companion designed for Google Antigravity, Claude Desktop, and Gemini/MCP clients on Windows.
 
 ---
 
-## 🚀 Key Features
+## Core Safety & Reliability Architecture
 
-### 1. Robust Win32 & COM Architecture
-- **Zero Ghost Processes (`CAD_LAUNCH=never`)**: Connects safely to the active AutoCAD session via `GetActiveObject` without spawning zombie background processes.
-- **Auto-ESC & Lock Recovery**: Traps `CMDACTIVE > 0` and unblocks frozen command prompts via asynchronous Win32 `VK_ESCAPE` message queue posting (`win32gui.PostMessage`).
-- **Interactive Popup Suppression**: Automatically enforces `FILEDIA=0`, `CMDDIA=0`, `ATTDIA=0`, `ATTREQ=0`, and `BLOCKEDITOR=0` across all operations.
-- **Cross-Desktop Compatibility**: Built-in support for switching to the interactive `Default` desktop (`win32service.OpenDesktop`) from sandboxed terminals.
+### 1. Zero Ghost Processes & Multi-Version COM Attachment
+- Attaches strictly to an already-running AutoCAD instance via `GetActiveObject` (`_get_running_autocad()`) — never spawns zombie background processes.
+- Supports multi-version ProgID fallback: `CAD_PROGID` (if set) → `AutoCAD.Application` → `AutoCAD.Application.25.1` → `AutoCAD.Application.25`.
 
-### 2. Architectural Drafting & Construction Symbols
-- **`draw_level_datum`**: Standard architectural level markers (▽ with half-shaded contrast, shelf, and dashed witness line, e.g., `FFL ±0.00 m.`).
-- **`draw_aligned_dim` & `draw_dim_chain`**: Multi-tiered architectural dimension strings (10×S, +8×S margin stacking) with 45° ArchTicks.
-- **`draw_grid_balloon`**: CENTER-linetype grid axes with circular numbered balloons outside dimension lines.
-- **`draw_section_mark` & `draw_interior_elevation_mark`**: 4-way interior room markers and section cut arrows with sheet callout bubbles.
-- **`draw_enlarged_detail_callout`**: Chamfered boundary callouts with shouldered leader landing lines.
+### 2. Operator-Safe Fail-Fast (`CMDACTIVE`)
+- **`com_retry()`** retries transient `RPC_E_CALL_REJECTED` errors with backoff **without** secretly sending `ESC` to the user's session.
+- **`ensure_command_idle()`** refuses to execute another tool while `CMDACTIVE > 0`, protecting any active operator command.
+- Explicit command cancellation is isolated to **`cancel_active_command`**, which sends Win32 `VK_ESCAPE` messages only when explicitly invoked.
 
-### 3. Spatial Intelligence & Anti-Clutter
-- **`find_free_zones`**: 24×16 grid density scanner using 2D histogram empty-rectangle algorithms to place tables, notes, and schedules into clean whitespace ($\ge 35\%$).
-- **`capture_drawing_view`**: Native viewport image rendering via `._-PNGOUT` with Pillow edge enhancement for Visual QA/QC.
-- **`agent_preflight_guard`**: Mathematical pre-flight check enforcing closed polylines, scale math ($2.5S$, $10S$, $+8S$), and duplicate hatch prevention.
-- **`context_pruner`**: Dynamic domain skill routing (KTV, Bar, Wet Area, RCP) cutting prompt bloat by >55%.
+### 3. Document Path & Concurrency Guards
+- **`expected_full_path` / `expected_active_path`**: Verifies the active DWG path has not switched mid-task before mutating, saving, switching layouts, or plotting.
+- **`edit_text_by_handle`**: Supports `expected_text` optimistic locking and `dry_run=True` previews before committing changes.
+- **`save_drawing_as`**: Resolves relative `.dwg` paths, enforces saving beside the source DWG to preserve relative Xref paths, and refuses to overwrite existing files.
+- **`plot_active_layout_pdf`**: Verifies Paper Space layout match, foreground `BACKGROUNDPLOT`, `.pc3` PDF plotter configuration, non-overwrite, and `%PDF-` header integrity.
+
+### 4. Interactive Popup Suppression & Cross-Desktop Support
+- **`suppress_autocad_dialogs()`**: Temporarily enforces `FILEDIA=0`, `CMDDIA=0`, `ATTDIA=0`, and `ATTREQ=0`, guaranteeing restoration afterward.
+- **Cross-Desktop Compatibility**: Automatically switches to the interactive `Default` desktop (`win32service.OpenDesktop`) when invoked from sandboxed terminals.
+- **Portable Relative Paths & State**: Resolves relative `.dwg`/`.pdf` paths against the active DWG directory (or `cwd`), with configurable state persistence via `CADCOMPANION_STATE_FILE`.
 
 ---
 
-## 📦 Quick Start
+## Complete MCP Tool Reference (43 Tools)
 
-### Installation with `uv` (Recommended)
+### Session, Inspection & File Operations (10)
+| Tool | Description |
+| :--- | :--- |
+| `drawing_info` | Lightweight fast-path check of live DWG path, `INSUNITS`, entity/layer/block counts, and AutoCAD version. |
+| `get_drawing_context` | Detailed drawing metadata including `INSBASE`, extents, active layout, and layer/unit context. |
+| `open_drawing` | Opens an existing local `.dwg` (absolute or relative) with `expected_active_path`, `read_only`, and `allow_blank_active` guards. |
+| `save_drawing` | Saves the active DWG once at workflow completion (optional `expected_full_path` guard). |
+| `save_drawing_as` | Saves a copy beside the source DWG without overwriting and verifies non-empty output. |
+| `plot_active_layout_pdf` | Plots the active Paper Space layout to `.pdf` using its configured `.pc3` plotter and verifies `%PDF-` header. |
+| `cancel_active_command` | Explicitly sends Win32 `VK_ESCAPE` to clear a stuck AutoCAD prompt and reports `CMDACTIVE`. |
+| `send_command_safe` | Executes a non-interactive AutoCAD command string safely when idle. |
+| `audit_entities_and_hatches` | Audits Model Space entities, closed polylines, and duplicate hatches. |
+| `capture_drawing_view` | Renders the active viewport via `._-PNGOUT` with Pillow edge enhancement for visual QA/QC. |
+
+### PaperSpace Layout & Viewport Management (7)
+| Tool | Description |
+| :--- | :--- |
+| `layout_list` | Lightweight fast-path list of Paper Space layouts in tab order and the active tab name. |
+| `switch_layout` | Switches the active layout tab safely after verifying `expected_full_path`. |
+| `list_layout_tabs` | Detailed Paper Space layout inventory with paper dimensions, `.ctb` plot style, and viewport count. |
+| `batch_clone_layouts` | Clones a template layout into multiple named tabs in batch. |
+| `manage_layout_tabs` | Renames, reorders, or deletes Paper Space layout tabs. |
+| `inspect_layout_template` | Inspects title-block safe zones, margins, and existing viewports on a layout tab. |
+| `place_enlarged_viewport_auto` | Automatically places and scales an enlarged Paper Space viewport inside detected safe zones. |
+
+### Core Geometry, Layers & Transforms (8)
+| Tool | Description |
+| :--- | :--- |
+| `ensure_layer` | Creates a layer if missing and sets its ACI color (`1`=Red, `2`=Yellow, `3`=Green, `7`=White). |
+| `draw_line` | Draws a 2D/3D line segment on a target layer. |
+| `draw_polyline` | Draws an open or closed `LightWeightPolyline` from 2D coordinate points. |
+| `move_entities` | Moves entities by handle using a displacement vector. |
+| `copy_entities_basepoint` | Copies entities by handle from a basepoint to target points. |
+| `scale_entities` | Scales entities by handle around a basepoint. |
+| `delete_entity_by_handle` | Deletes a specific entity (e.g., duplicate hatch) by its hexadecimal handle. |
+| `extract_plan_projection` | Extracts plan projection geometry along a cut line for elevation/section drafting. |
+
+### Text, Annotations, Tables & Hatches (7)
+| Tool | Description |
+| :--- | :--- |
+| `edit_text_by_handle` | Previews (`dry_run=True`) or edits `AcDbText`/`AcDbMText` by handle with `expected_full_path` and `expected_text` guards. |
+| `draw_mtext` | Places formatted MText with optional background mask and width clamping. |
+| `draw_mleader` | Draws a clean MLeader callout with landing shoulder and text. |
+| `draw_table` | Generates an AutoCAD `AcDbTable` with headers, rows, and column widths. |
+| `draw_hatch_closed` | Creates an associative hatch from a closed boundary handle. |
+| `hatch_by_internal_point` | Creates a hatch by picking an internal point inside closed boundaries. |
+| `find_free_zones` | 24×16 grid density scanner using 2D empty-rectangle algorithms to locate clean whitespace ($\ge 35\%$). |
+
+### Blocks & Attributes (4)
+| Tool | Description |
+| :--- | :--- |
+| `create_block_with_attributes` | Creates a reusable block definition with attribute definitions (`ATTDEF`). |
+| `inspect_block_reference` | Reads attributes, dynamic properties, and insertion metadata from a block reference handle. |
+| `insert_or_configure_block` | Inserts a block reference or updates its attributes and dynamic properties. |
+| `edit_block_in_place` | Updates block definition geometry/attributes safely without entering interactive `BEDIT`. |
+
+### Architectural Construction Symbols (7)
+| Tool | Description |
+| :--- | :--- |
+| `draw_level_datum` | Architectural level marker ($\nabla$ with half-shaded contrast, shelf, and dashed witness line). |
+| `draw_aligned_dim` | Aligned architectural dimension with 45° ArchTicks. |
+| `draw_dim_chain` | Multi-tiered architectural dimension strings (`10×S`, `+8×S` margin stacking). |
+| `draw_grid_balloon` | `CENTER`-linetype grid axes with circular numbered balloons outside dimension lines. |
+| `draw_section_mark` | Section cut arrows with sheet callout bubbles. |
+| `draw_interior_elevation_mark` | 4-way interior room elevation markers. |
+| `draw_enlarged_detail_callout` | Chamfered boundary callouts with shouldered leader landing lines. |
+
+---
+
+## Companion Modules
+
+- **`agent_preflight_guard.py`**: Portable state tracking (`project_state.json` via `CADCOMPANION_STATE_FILE` or `cwd`), scale math verification (`2.5S`), margin stacking bands (`10S`, `+8S`), and dimension chain preflight checks.
+- **`context_pruner.py`**: Surgical domain skill routing by sheet prefix and prompt keywords (e.g., Bar/Kitchen, Wet Area, RCP, AV/KTV, Acoustic, Millwork) to minimize prompt bloat.
+
+---
+
+## Requirements & Quick Start
+
+- **OS**: Windows 10/11 with **AutoCAD** (2025/2026+ or compatible COM version) open.
+- **Python**: 3.10 – 3.12+
+- **Package Manager**: [`uv`](https://docs.astral.sh/uv/)
+
+### Run Directly
 
 ```bash
 uv run --python 3.12 autocad_mcp_server.py
+# or via entry point:
+uv run cadcompanion
 ```
 
 ### Antigravity / Claude Desktop Configuration
@@ -51,7 +136,9 @@ Add the following to your `mcp_config.json`:
         "<PATH_TO_REPO>/autocad_mcp_server.py"
       ],
       "env": {
-        "PYTHONUTF8": "1"
+        "PYTHONUTF8": "1",
+        "CAD_PROGID": "AutoCAD.Application",
+        "CADCOMPANION_STATE_FILE": "<PATH_TO_PROJECT>/project_state.json"
       }
     }
   }
@@ -60,5 +147,31 @@ Add the following to your `mcp_config.json`:
 
 ---
 
-## 📄 License
-MIT License.
+## Recommended Safe Agent Workflow
+
+1. **Inspect**: Call `drawing_info` (or `get_drawing_context`) and `layout_list` to capture `full_path` and active layout state.
+2. **Switch / Verify Layout**: Call `switch_layout` with `expected_full_path` before Paper Space operations.
+3. **Preview & Edit**: Use `dry_run=True` and `expected_text` on `edit_text_by_handle`, and pass `expected_full_path` on guarded mutations.
+4. **Visual & Geometry QA**: Run `audit_entities_and_hatches` and `capture_drawing_view` to verify clean geometry and zero duplicate hatches.
+5. **Save & Plot**: Call `save_drawing` (or `save_drawing_as`) **once** at the end, then export with `plot_active_layout_pdf`.
+
+---
+
+## Development & Testing
+
+Run the mock-COM and preflight unit test suite (no live AutoCAD instance required):
+
+```bash
+uv run --with pytest pytest -v
+```
+
+### Project Structure
+- `autocad_mcp_server.py` — FastMCP server & 43 AutoCAD COM tools
+- `agent_preflight_guard.py` — Scale math, margin bands, and portable state guard
+- `context_pruner.py` — Sheet/keyword skill router
+- `tests/` — Unit tests (`test_preflight.py`, `test_server_guards.py`)
+
+---
+
+## License
+MIT License. See [LICENSE](LICENSE).
