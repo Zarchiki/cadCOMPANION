@@ -12,6 +12,7 @@ import io
 import logging
 import math
 import os
+import re
 import sys
 import tempfile
 import time
@@ -93,29 +94,23 @@ def force_escape_autocad(hwnd: Optional[int] = None, presses: int = 2) -> bool:
 
 
 def com_retry(func, retries: int = 6, delay: float = 0.35):
-    """Retry COM operations; if AutoCAD is stuck in a command, auto-send ESC to recover."""
+    """Retry transient COM rejection without cancelling the operator's command."""
     for attempt in range(retries):
         try:
             return func()
         except pywintypes.com_error as exc:
             if exc.hresult == RPC_E_CALL_REJECTED and attempt < retries - 1:
-                logger.warning("AutoCAD busy/locked (%d/%d) — sending background ESC...", attempt + 1, retries)
-                if attempt >= 1:
-                    force_escape_autocad(presses=2)
+                logger.warning("AutoCAD busy/locked (%d/%d)", attempt + 1, retries)
                 time.sleep(delay * (attempt + 1))
                 continue
             raise
 
 
 def ensure_command_idle(acad, doc) -> int:
-    """Check CMDACTIVE bitmask and cancel any hung prompt before running new tools."""
+    """Refuse to run another operation while an AutoCAD command is active."""
     cmd_state = int(com_retry(lambda: doc.GetVariable("CMDACTIVE")))
     if cmd_state > 0:
-        logger.warning("Detected active AutoCAD command (CMDACTIVE=%d). Auto-canceling...", cmd_state)
-        force_escape_autocad(hwnd=getattr(acad, "HWND", None), presses=3)
-        com_retry(lambda: doc.SendCommand("\x03\x03"))
-        time.sleep(0.15)
-        cmd_state = int(com_retry(lambda: doc.GetVariable("CMDACTIVE")))
+        raise RuntimeError(f"AutoCAD is busy (CMDACTIVE={cmd_state}). Finish the active command first.")
     return cmd_state
 
 
@@ -173,13 +168,26 @@ def _coerce_dyn_variant(prop, new_val: Any):
     return new_val
 
 
+def _get_running_autocad():
+    """Find an already-running AutoCAD, including versioned registrations."""
+    preferred = os.environ.get("CAD_PROGID", "").strip()
+    progids = dict.fromkeys(filter(None, (preferred, "AutoCAD.Application",
+                                          "AutoCAD.Application.25.1", "AutoCAD.Application.25")))
+    unavailable = {-2147221021, -2147221005, -2147221164}
+    last_error = None
+    for progid in progids:
+        try:
+            return win32com.client.GetActiveObject(progid)
+        except pywintypes.com_error as exc:
+            if exc.hresult not in unavailable:
+                raise
+            last_error = exc
+    raise RuntimeError("No running AutoCAD session is available.") from last_error
+
+
 @contextlib.contextmanager
-def autocad_session(auto_cancel_active: bool = True):
-    """
-    Thread-safe context manager for AutoCAD COM connection.
-    When running under Antigravity or standard MCP, initializes COM cleanly on the active thread.
-    If executed from a sandboxed desktop, safely switches thread desktop before COM initialization.
-    """
+def _autocad_application():
+    """Initialize COM on this worker and attach without launching AutoCAD."""
     try:
         import win32service
         with contextlib.suppress(Exception):
@@ -190,30 +198,29 @@ def autocad_session(auto_cancel_active: bool = True):
 
     pythoncom.CoInitialize()
     try:
-        def _connect():
-            acad = win32com.client.GetActiveObject("AutoCAD.Application")
-            doc = acad.ActiveDocument
-            return acad, doc
+        yield com_retry(_get_running_autocad)
+    except pywintypes.com_error as exc:
+        logger.error("COM connection error: %s", exc)
+        raise RuntimeError(f"AutoCAD was busy or unreachable: {exc}") from exc
+    finally:
+        pythoncom.CoUninitialize()
 
-        acad, doc = com_retry(_connect)
+
+@contextlib.contextmanager
+def autocad_session(auto_cancel_active: bool = True):
+    """Attach to an active drawing and normally require its command line to be idle."""
+    with _autocad_application() as acad:
+        doc = com_retry(lambda: acad.ActiveDocument)
         if auto_cancel_active:
             ensure_command_idle(acad, doc)
         yield acad, doc
-    except pywintypes.com_error as exc:
-        force_escape_autocad(presses=3)
-        logger.error("COM connection error: %s", exc)
-        raise RuntimeError(
-            "AutoCAD was locked or unreachable. Background ESC has been triggered—please retry."
-        ) from exc
-    finally:
-        pythoncom.CoUninitialize()
 
 
 @mcp.tool()
 def cancel_active_command() -> Dict[str, Any]:
     """Force-cancel any stuck command or prompt in AutoCAD without user intervention."""
     sent_os_esc = force_escape_autocad(presses=3)
-    with autocad_session(auto_cancel_active=True) as (_, doc):
+    with autocad_session(auto_cancel_active=False) as (_, doc):
         rem = int(com_retry(lambda: doc.GetVariable("CMDACTIVE")))
         return {
             "os_escape_sent": sent_os_esc,
@@ -310,6 +317,43 @@ def _clamp_to_zone(
 # ============================================================================
 # Read & Inspection Tools
 # ============================================================================
+
+@mcp.tool()
+def drawing_info() -> Dict[str, Any]:
+    """Inspect the live DWG path, insertion units and model-space counts."""
+    with autocad_session() as (acad, doc):
+        def _read():
+            insunits = int(doc.GetVariable("INSUNITS"))
+            known_units = {0: "unitless", 1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m"}
+            return {
+                "name": doc.Name,
+                "full_path": doc.FullName,
+                "saved": bool(doc.Saved),
+                "insunits": insunits,
+                "units": known_units.get(insunits),
+                "entity_count": int(doc.ModelSpace.Count),
+                "layer_count": int(doc.Layers.Count),
+                "block_count": int(doc.Blocks.Count),
+                "version": acad.Version,
+                "backend": "com",
+            }
+        return com_retry(_read)
+
+
+@mcp.tool()
+def layout_list() -> Dict[str, Any]:
+    """List the live DWG's paper layouts in tab order and identify the active tab."""
+    with autocad_session() as (_, doc):
+        def _read():
+            return {
+                "layouts": [
+                    {"name": layout.Name, "tab_order": int(layout.TabOrder)}
+                    for layout in _get_ordered_ps_layouts(doc)
+                ],
+                "current": doc.ActiveLayout.Name,
+            }
+        return com_retry(_read)
+
 
 @mcp.tool()
 def get_drawing_context() -> Dict[str, Any]:
@@ -524,14 +568,103 @@ def draw_polyline(
             return {"status": "created", "handle": pline.Handle, "closed": str(closed)}
         return com_retry(_draw)
 
+def _resolve_target_path(raw_path: str, base_dir: Optional[str], expected_ext: str) -> str:
+    """Resolve an absolute or relative path against base_dir (or cwd) and check its extension."""
+    cleaned = str(raw_path).strip()
+    if not cleaned:
+        raise ValueError(f"Path must not be empty (expected {expected_ext}).")
+    if os.path.splitext(cleaned)[1].lower() != expected_ext.lower():
+        raise ValueError(f"Path must have a {expected_ext} extension: {raw_path}")
+    if os.path.isabs(cleaned):
+        return os.path.normpath(cleaned)
+    anchor = base_dir if base_dir else os.getcwd()
+    return os.path.normpath(os.path.abspath(os.path.join(anchor, cleaned)))
+
+
+def _checked_document_path(acad, doc, expected_full_path: str) -> str:
+    """Check the document captured by this call against the caller's full or relative path."""
+    cleaned = str(expected_full_path).strip()
+    if not cleaned:
+        raise ValueError("expected_full_path must not be empty.")
+    resolved = cleaned if os.path.isabs(cleaned) else os.path.abspath(cleaned)
+    key = os.path.normcase(os.path.normpath(resolved))
+    actual = str(doc.FullName)
+    active = str(acad.ActiveDocument.FullName)
+    if any(os.path.normcase(os.path.normpath(path)) != key for path in (actual, active)):
+        raise RuntimeError(f"Active drawing changed or did not match: {active}")
+    return actual
+
+
 @mcp.tool()
-def edit_text_by_handle(handle: str, new_text: str) -> str:
-    """Modify the text string of a Text or MText entity using its Handle."""
-    with autocad_session() as (_, doc):
+def open_drawing(
+    path: str,
+    expected_active_path: Optional[str] = None,
+    read_only: bool = False,
+    allow_blank_active: bool = True,
+) -> Dict[str, Any]:
+    """Open an existing local DWG (absolute or relative) for editing in the running AutoCAD."""
+    cleaned = str(path).strip()
+    if not cleaned or os.path.splitext(cleaned)[1].lower() != ".dwg":
+        raise ValueError("path must be a .dwg path.")
+    with _autocad_application() as acad:
+        def _open():
+            documents = acad.Documents
+            count = int(documents.Count)
+            base_dir: Optional[str] = None
+            if count:
+                current = acad.ActiveDocument
+                current_full = str(current.FullName)
+                if current_full == "" and allow_blank_active and (
+                    bool(current.Saved) or int(current.ModelSpace.Count) == 0
+                ):
+                    ensure_command_idle(acad, current)
+                else:
+                    if expected_active_path is None:
+                        raise ValueError("Supply expected_active_path when another drawing is open.")
+                    _checked_document_path(acad, current, expected_active_path)
+                    ensure_command_idle(acad, current)
+                    base_dir = os.path.dirname(current_full)
+            target = _resolve_target_path(cleaned, base_dir, ".dwg")
+            if not os.path.isfile(target):
+                raise FileNotFoundError(target)
+            for index in range(count):
+                opened = documents.Item(index)
+                if os.path.normcase(os.path.normpath(opened.FullName)) == os.path.normcase(target):
+                    raise RuntimeError(f"The requested drawing is already open: {target}")
+            return documents.Open(target, read_only), target
+
+        doc, target = com_retry(_open)
+        actual, actual_mode, layout = com_retry(
+            lambda: (str(doc.FullName), bool(doc.ReadOnly), doc.ActiveLayout.Name)
+        )
+        if os.path.normcase(os.path.normpath(actual)) != os.path.normcase(target) or actual_mode != read_only:
+            raise RuntimeError(f"AutoCAD did not confirm the requested drawing and access mode: {actual}")
+        return {"path": actual, "read_only": actual_mode, "layout": layout}
+
+
+@mcp.tool()
+def edit_text_by_handle(
+    handle: str,
+    new_text: str,
+    expected_full_path: Optional[str] = None,
+    expected_text: Optional[str] = None,
+    dry_run: bool = False,
+) -> str:
+    """Preview or edit one Text/MText handle. Supply its full DWG path and original text to guard an edit."""
+    with autocad_session() as (acad, doc):
         def _edit():
+            if expected_full_path is not None:
+                _checked_document_path(acad, doc, expected_full_path)
             ent = doc.HandleToObject(handle)
             obj_name = ent.ObjectName
             if obj_name in ("AcDbText", "AcDbMText"):
+                before = str(ent.TextString)
+                if expected_text is not None and before != expected_text:
+                    raise RuntimeError(f"Text changed on handle {handle}. Read it again before editing.")
+                if dry_run:
+                    return f"Preview {obj_name} '{handle}': {before!r} -> {new_text!r}"
+                if expected_full_path is not None:
+                    _checked_document_path(acad, doc, expected_full_path)
                 ent.TextString = new_text
                 ent.Update()
                 return f"Updated {obj_name} '{handle}' text to: {new_text}"
@@ -2553,15 +2686,117 @@ def send_command_safe(command_str: str) -> str:
         return com_retry(_exec)
 
 @mcp.tool()
-def save_drawing() -> str:
+def save_drawing(expected_full_path: Optional[str] = None) -> str:
     """Save the active drawing. Call this ONCE at the end of a workflow, not mid-task."""
-    with autocad_session() as (_, doc):
+    with autocad_session() as (acad, doc):
         def _save():
             if not doc.FullName:
                 raise RuntimeError("Drawing has never been saved. Save it manually once first.")
+            if expected_full_path is not None:
+                _checked_document_path(acad, doc, expected_full_path)
             doc.Save()
             return f"Saved '{doc.FullName}' successfully."
         return com_retry(_save)
+
+
+@mcp.tool()
+def save_drawing_as(expected_full_path: str, destination: str) -> Dict[str, Any]:
+    """Save the active DWG under a new filename in its current folder and verify the output."""
+    cleaned = str(destination).strip()
+    if not cleaned or os.path.splitext(cleaned)[1].lower() != ".dwg":
+        raise ValueError("destination must be a .dwg path.")
+    with autocad_session() as (acad, doc):
+        def _save_as():
+            source = _checked_document_path(acad, doc, expected_full_path)
+            target = _resolve_target_path(cleaned, os.path.dirname(source), ".dwg")
+            if os.path.normcase(os.path.dirname(source)) != os.path.normcase(os.path.dirname(target)):
+                raise ValueError("Save beside the source DWG to preserve relative references.")
+            if os.path.lexists(target):
+                raise FileExistsError(f"Destination already exists: {target}")
+            doc.SaveAs(target)
+            return target
+
+        with suppress_autocad_dialogs(doc):
+            target = com_retry(_save_as)
+        written, saved = com_retry(lambda: (str(doc.FullName), bool(doc.Saved)))
+        if os.path.normcase(os.path.normpath(written)) != os.path.normcase(target):
+            raise RuntimeError(f"AutoCAD reported a different output path: {written}")
+        size = os.path.getsize(target)
+        if size == 0:
+            raise RuntimeError(f"AutoCAD wrote an empty file: {target}")
+        return {"path": written, "bytes": size, "saved": saved}
+
+
+@mcp.tool()
+def switch_layout(expected_full_path: str, layout_name: str) -> Dict[str, Any]:
+    """Switch the active AutoCAD layout tab safely after verifying the active DWG path."""
+    cleaned = str(layout_name).strip()
+    if not cleaned:
+        raise ValueError("layout_name must not be empty.")
+    with autocad_session() as (acad, doc):
+        def _switch():
+            _checked_document_path(acad, doc, expected_full_path)
+            previous = str(doc.ActiveLayout.Name)
+            target_layout = None
+            for idx in range(int(doc.Layouts.Count)):
+                lyt = doc.Layouts.Item(idx)
+                if str(lyt.Name).casefold() == cleaned.casefold():
+                    target_layout = lyt
+                    break
+            if target_layout is None:
+                raise ValueError(f"Layout not found: {layout_name}")
+            doc.ActiveLayout = target_layout
+            active = str(doc.ActiveLayout.Name)
+            if active.casefold() != str(target_layout.Name).casefold():
+                raise RuntimeError(f"AutoCAD did not switch to layout '{layout_name}' (active: '{active}').")
+            return {
+                "previous_layout": previous,
+                "active_layout": active,
+                "is_model": bool(target_layout.ModelType),
+            }
+
+        return com_retry(_switch)
+
+
+@mcp.tool()
+def plot_active_layout_pdf(
+    expected_full_path: str, expected_layout: str, destination: str,
+) -> Dict[str, Any]:
+    """Plot the current paper layout using its configured AutoCAD PDF page setup."""
+    cleaned = str(destination).strip()
+    if not cleaned or os.path.splitext(cleaned)[1].lower() != ".pdf":
+        raise ValueError("destination must be a .pdf path.")
+    with autocad_session() as (acad, doc):
+        def _plot():
+            source = _checked_document_path(acad, doc, expected_full_path)
+            target = _resolve_target_path(cleaned, os.path.dirname(source), ".pdf")
+            if not os.path.isdir(os.path.dirname(target)):
+                raise FileNotFoundError(f"PDF destination folder does not exist: {os.path.dirname(target)}")
+            layout = doc.ActiveLayout
+            if layout.ModelType or layout.Name.casefold() != expected_layout.casefold():
+                raise RuntimeError(f"Active paper layout did not match: {layout.Name}")
+            if int(doc.GetVariable("BACKGROUNDPLOT")) & 1:
+                raise RuntimeError("Foreground plotting must already be enabled.")
+            device = str(layout.ConfigName)
+            if not device.lower().endswith(".pc3") or "pdf" not in device.lower():
+                raise RuntimeError(f"The active layout is not configured with a PDF plotter: {device}")
+            if os.path.lexists(target):
+                raise FileExistsError(f"Destination already exists: {target}")
+            media = str(layout.CanonicalMediaName)
+            plot_style = str(layout.StyleSheet)
+            if not doc.Plot.PlotToFile(target):
+                raise RuntimeError("AutoCAD declined to plot the active layout.")
+            return target, str(layout.Name), device, media, plot_style
+
+        with suppress_autocad_dialogs(doc):
+            target, actual_layout_name, device, media, plot_style = com_retry(_plot)
+        with open(target, "rb") as pdf:
+            if pdf.read(5) != b"%PDF-":
+                raise RuntimeError("AutoCAD did not produce a valid PDF header.")
+        return {
+            "path": target, "bytes": os.path.getsize(target), "layout": actual_layout_name,
+            "device": device, "media": media, "plot_style": plot_style,
+        }
 
 
 # ==============================================================================
@@ -2838,6 +3073,10 @@ def manage_layout_tabs(
             }
         return com_retry(_manage)
 
-if __name__ == "__main__":
+def main() -> None:
     logger.info("Starting AutoCAD MCP Server (stdio) for Google Antigravity...")
     mcp.run(transport="stdio")
+
+
+if __name__ == "__main__":
+    main()

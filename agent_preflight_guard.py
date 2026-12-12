@@ -8,27 +8,45 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-STATE_FILE = Path(r"K:\AgentSpace\01_Working_Tasks\On_Going_Projects\Novotel_Barcode\project_state.json")
+DEFAULT_STATE_FILENAME = "project_state.json"
 
 
-def load_project_state() -> Dict[str, Any]:
+def _resolve_state_file(state_file: Optional[Path] = None) -> Path:
+    """Resolve state file from explicit arg, CADCOMPANION_STATE_FILE env, or cwd."""
+    if state_file is not None:
+        return Path(state_file)
+    env_path = os.environ.get("CADCOMPANION_STATE_FILE", "").strip()
+    if env_path:
+        return Path(env_path)
+    return Path.cwd() / DEFAULT_STATE_FILENAME
+
+
+STATE_FILE = _resolve_state_file()
+
+
+def load_project_state(state_file: Optional[Path] = None) -> Dict[str, Any]:
     """Load centralized project state."""
-    if STATE_FILE.exists():
+    target = _resolve_state_file(state_file)
+    if target.exists():
         try:
-            return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            return json.loads(target.read_text(encoding="utf-8"))
         except Exception:
             pass
     return {}
 
 
-def update_project_state(patch: Dict[str, Any]) -> Dict[str, Any]:
+def update_project_state(
+    patch: Dict[str, Any], state_file: Optional[Path] = None
+) -> Dict[str, Any]:
     """Atomically update project state."""
-    state = load_project_state()
+    target = _resolve_state_file(state_file)
+    state = load_project_state(target)
     state.update(patch)
-    STATE_FILE.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+    target.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
     return state
 
 
