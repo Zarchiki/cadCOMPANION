@@ -1,6 +1,6 @@
 # cadCOMPANION
 
-High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`FastMCP`, stdio transport, **43 tools**) and AI Drafting Companion designed for Google Antigravity, Claude Desktop, and Gemini/MCP clients on Windows.
+High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`FastMCP`, stdio transport, **51 tools**) and AI Drafting Companion designed for Google Antigravity, Claude Desktop, and Gemini/MCP clients on Windows.
 
 ---
 
@@ -10,7 +10,9 @@ High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`F
 - Attaches strictly to an already-running AutoCAD instance via `GetActiveObject` (`_get_running_autocad()`) — never spawns zombie background processes.
 - Supports multi-version ProgID fallback: `CAD_PROGID` (if set) → `AutoCAD.Application` → `AutoCAD.Application.25.1` → `AutoCAD.Application.25`.
 
-### 2. Operator-Safe Fail-Fast (`CMDACTIVE`)
+### 2. Operator-Safe Fail-Fast (`CMDACTIVE`), COM Lock & Undo Grouping
+- **Thread-Safe COM Serialization**: `_COM_LOCK` (`threading.RLock`) serializes concurrent tool calls against single-threaded AutoCAD.
+- **Atomic Undo Grouping**: Multi-step mutations (`batch_execute`, `manage_layers`, `manage_viewport_layers`, `manage_xrefs`) are wrapped in `StartUndoMark` / `EndUndoMark` so a single `Ctrl+Z` reverts the entire batch.
 - **`com_retry()`** retries transient `RPC_E_CALL_REJECTED` errors with backoff **without** secretly sending `ESC` to the user's session.
 - **`ensure_command_idle()`** refuses to execute another tool while `CMDACTIVE > 0`, protecting any active operator command.
 - Explicit command cancellation is isolated to **`cancel_active_command`**, which sends Win32 `VK_ESCAPE` messages only when explicitly invoked.
@@ -26,9 +28,12 @@ High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`F
 - **Cross-Desktop Compatibility**: Automatically switches to the interactive `Default` desktop (`win32service.OpenDesktop`) when invoked from sandboxed terminals.
 - **Portable Relative Paths & State**: Resolves relative `.dwg`/`.pdf` paths against the active DWG directory (or `cwd`), with configurable state persistence via `CADCOMPANION_STATE_FILE`.
 
+### 5. Zero-AutoCAD Headless DXF Engine (`ezdxf`)
+- Inspect, query, and audit `.dxf` files directly via `headless_dxf.py` (`dxf_inspect`, `dxf_query_entities`, `dxf_audit_quality`) without needing AutoCAD open.
+
 ---
 
-## Complete MCP Tool Reference (43 Tools)
+## Complete MCP Tool Reference (51 Tools)
 
 ### Session, Inspection & File Operations (10)
 | Tool | Description |
@@ -43,22 +48,27 @@ High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`F
 | `send_command_safe` | Executes a non-interactive AutoCAD command string safely when idle. |
 | `audit_entities_and_hatches` | Audits Model Space entities, closed polylines, and duplicate hatches. |
 | `capture_drawing_view` | Renders the active viewport via `._-PNGOUT` with Pillow edge enhancement for visual QA/QC. |
+| `batch_execute` | Executes multiple allowlisted drafting/management tools inside a single AutoCAD Undo Mark. |
 
-### PaperSpace Layout & Viewport Management (7)
+### PaperSpace Layout & Viewport Management (8)
 | Tool | Description |
 | :--- | :--- |
 | `layout_list` | Lightweight fast-path list of Paper Space layouts in tab order and the active tab name. |
 | `switch_layout` | Switches the active layout tab safely after verifying `expected_full_path`. |
+| `manage_viewport_layers` | Inspects, freezes, thaws, or resets per-viewport layer overrides (`VP Freeze`) via native `ACAD/MVIEW` XData without `VPLAYER` hangs. |
 | `list_layout_tabs` | Detailed Paper Space layout inventory with paper dimensions, `.ctb` plot style, and viewport count. |
 | `batch_clone_layouts` | Clones a template layout into multiple named tabs in batch. |
 | `manage_layout_tabs` | Renames, reorders, or deletes Paper Space layout tabs. |
 | `inspect_layout_template` | Inspects title-block safe zones, margins, and existing viewports on a layout tab. |
 | `place_enlarged_viewport_auto` | Automatically places and scales an enlarged Paper Space viewport inside detected safe zones. |
 
-### Core Geometry, Layers & Transforms (8)
+### Core Geometry, Layers, Xrefs & Queries (11)
 | Tool | Description |
 | :--- | :--- |
 | `ensure_layer` | Creates a layer if missing and sets its ACI color (`1`=Red, `2`=Yellow, `3`=Green, `7`=White). |
+| `manage_layers` | Lists, creates, or batch-updates layers (`on`, `frozen`, `locked`, `color`, `linetype`, `lineweight`, `plottable`) with active `CLAYER` guard. |
+| `manage_xrefs` | Lists, reloads, unloads, or detaches external references (Xrefs) with wildcard-detach protection. |
+| `query_entities` | Queries ModelSpace or a PaperSpace layout by layer wildcard, object type, 2D `bbox`, and text substring with area/length totals. |
 | `draw_line` | Draws a 2D/3D line segment on a target layer. |
 | `draw_polyline` | Draws an open or closed `LightWeightPolyline` from 2D coordinate points. |
 | `move_entities` | Moves entities by handle using a displacement vector. |
@@ -96,6 +106,13 @@ High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`F
 | `draw_section_mark` | Section cut arrows with sheet callout bubbles. |
 | `draw_interior_elevation_mark` | 4-way interior room elevation markers. |
 | `draw_enlarged_detail_callout` | Chamfered boundary callouts with shouldered leader landing lines. |
+
+### Headless DXF Inspection & QA (3 — No AutoCAD Required)
+| Tool | Description |
+| :--- | :--- |
+| `dxf_inspect` | Headlessly inspects a `.dxf` file (layers, layouts, `$INSUNITS`, entity counts, extents). |
+| `dxf_query_entities` | Headlessly queries ModelSpace `.dxf` entities with layer, type, `bbox`, and text filters plus area/length totals. |
+| `dxf_audit_quality` | Headlessly audits a `.dxf` file for duplicate hatches, zero-length lines, empty text, and layer-0 entities. |
 
 ---
 
@@ -166,10 +183,11 @@ uv run --with pytest pytest -v
 ```
 
 ### Project Structure
-- `autocad_mcp_server.py` — FastMCP server & 43 AutoCAD COM tools
+- `autocad_mcp_server.py` — FastMCP server & 51 AutoCAD/DXF MCP tools
+- `headless_dxf.py` — Zero-AutoCAD DXF inspection, spatial query, and QA engine (`ezdxf`)
 - `agent_preflight_guard.py` — Scale math, margin bands, and portable state guard
 - `context_pruner.py` — Sheet/keyword skill router
-- `tests/` — Unit tests (`test_preflight.py`, `test_server_guards.py`)
+- `tests/` — Unit tests (`test_preflight.py`, `test_server_guards.py`, `test_v12_features.py`)
 
 ---
 

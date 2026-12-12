@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cadcompanion"
-version = "1.1.0"
+version = "1.2.0"
 description = "High-performance, popup-free AutoCAD Model Context Protocol (MCP) Server for AI Drafting"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -37,6 +37,7 @@ dependencies = [
     "mcp[cli]<2",
     "pywin32>=306",
     "Pillow>=10.0.0",
+    "ezdxf>=1.3.0",
 ]
 
 [project.scripts]
@@ -47,4 +48,5 @@ only-include = [
     "autocad_mcp_server.py",
     "agent_preflight_guard.py",
     "context_pruner.py",
+    "headless_dxf.py",
 ]

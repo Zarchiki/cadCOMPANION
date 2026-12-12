@@ -4,10 +4,12 @@
 #     "mcp[cli]<2",
 #     "pywin32>=306",
 #     "Pillow>=10.0.0",
+#     "ezdxf>=1.3.0",
 # ]
 # ///
 
 import contextlib
+import fnmatch
 import io
 import logging
 import math
@@ -15,9 +17,12 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple, Union
+
+import headless_dxf
 
 from PIL import Image as PILImage, ImageFilter
 import pythoncom
@@ -39,6 +44,9 @@ mcp = FastMCP("AutoCAD-Antigravity-MCP")
 
 # Error code when AutoCAD is temporarily busy (RPC_E_CALL_REJECTED)
 RPC_E_CALL_REJECTED = -2147418111
+
+# Re-entrant lock serializing COM calls against single-threaded AutoCAD
+_COM_LOCK = threading.RLock()
 
 # Commands forbidden from raw execution to prevent hanging AutoCAD
 BLOCKED_COMMANDS = {"QUIT", "_QUIT", "EXIT", "_EXIT", "CLOSE", "CLOSEALL", "QSAVE", "SAVEAS"}
@@ -196,14 +204,33 @@ def _autocad_application():
     except Exception:
         pass
 
-    pythoncom.CoInitialize()
+    with _COM_LOCK:
+        pythoncom.CoInitialize()
+        try:
+            yield com_retry(_get_running_autocad)
+        except pywintypes.com_error as exc:
+            logger.error("COM connection error: %s", exc)
+            raise RuntimeError(f"AutoCAD was busy or unreachable: {exc}") from exc
+        finally:
+            pythoncom.CoUninitialize()
+
+
+@contextlib.contextmanager
+def autocad_undo_group(doc):
+    """Wrap multi-entity mutations in a single AutoCAD Undo Mark."""
+    started = False
     try:
-        yield com_retry(_get_running_autocad)
-    except pywintypes.com_error as exc:
-        logger.error("COM connection error: %s", exc)
-        raise RuntimeError(f"AutoCAD was busy or unreachable: {exc}") from exc
+        if hasattr(doc, "StartUndoMark"):
+            com_retry(lambda: doc.StartUndoMark())
+            started = True
+    except Exception:
+        started = False
+    try:
+        yield
     finally:
-        pythoncom.CoUninitialize()
+        if started and hasattr(doc, "EndUndoMark"):
+            with contextlib.suppress(Exception):
+                com_retry(lambda: doc.EndUndoMark())
 
 
 @contextlib.contextmanager
@@ -3072,6 +3099,653 @@ def manage_layout_tabs(
                 ],
             }
         return com_retry(_manage)
+
+# ==============================================================================
+# SECTION: v1.2 CORE CAD MANAGEMENT, VP LAYERS, BATCH & HEADLESS DXF
+# ==============================================================================
+
+
+def _parse_patterns(patterns: Union[str, List[str], None]) -> List[str]:
+    """Normalize comma-separated string or list of wildcard patterns."""
+    if patterns is None:
+        return []
+    if isinstance(patterns, str):
+        return [p.strip() for p in patterns.split(",") if p.strip()]
+    return [str(p).strip() for p in patterns if str(p).strip()]
+
+
+def _matches_any_pattern(name: str, patterns: List[str]) -> bool:
+    """Case-insensitive fnmatch against a list of wildcard patterns."""
+    target = name.casefold()
+    return any(fnmatch.fnmatchcase(target, pat.casefold()) for pat in patterns)
+
+
+def _xdata_variants(xd_types: List[int], xd_vals: List[Any]):
+    """Build COM VARIANT arrays for AutoCAD SetXData."""
+    t_var = win32com.client.VARIANT(
+        pythoncom.VT_ARRAY | pythoncom.VT_I2, [int(t) for t in xd_types]
+    )
+    v_var = win32com.client.VARIANT(
+        pythoncom.VT_ARRAY | pythoncom.VT_VARIANT, list(xd_vals)
+    )
+    return t_var, v_var
+
+
+def _find_mview_frozen_slice(
+    xd_types: List[int], xd_vals: List[Any]
+) -> Tuple[int, int, List[str]]:
+    """Locate the inner `{ ... }` frozen-layer list inside ACAD/MVIEW XData."""
+    mview_idx: Optional[int] = None
+    for idx, (gcode, val) in enumerate(zip(xd_types, xd_vals)):
+        if int(gcode) == 1000 and str(val).strip().upper() == "MVIEW":
+            mview_idx = idx
+            break
+    if mview_idx is None:
+        raise RuntimeError("Viewport does not contain standard ACAD/MVIEW XData.")
+
+    depth = 0
+    inner_open: Optional[int] = None
+    for idx in range(mview_idx + 1, len(xd_types)):
+        if int(xd_types[idx]) != 1002:
+            continue
+        brace = str(xd_vals[idx]).strip()
+        if brace == "{":
+            depth += 1
+            if depth == 2:
+                inner_open = idx
+        elif brace == "}":
+            if depth == 2 and inner_open is not None:
+                frozen = [
+                    str(xd_vals[j])
+                    for j in range(inner_open + 1, idx)
+                    if int(xd_types[j]) == 1003
+                ]
+                return inner_open, idx, frozen
+            depth -= 1
+            if depth <= 0:
+                break
+
+    raise RuntimeError("Viewport does not contain standard ACAD/MVIEW XData.")
+
+
+def _rebuild_mview_xdata(
+    xd_types: List[int], xd_vals: List[Any], frozen_layers: List[str]
+) -> Tuple[List[int], List[Any]]:
+    """Replace the inner 1003 frozen-layer entries inside ACAD/MVIEW XData."""
+    inner_open, inner_close, _ = _find_mview_frozen_slice(xd_types, xd_vals)
+    new_types = (
+        list(xd_types[: inner_open + 1])
+        + [1003] * len(frozen_layers)
+        + list(xd_types[inner_close:])
+    )
+    new_vals = (
+        list(xd_vals[: inner_open + 1])
+        + list(frozen_layers)
+        + list(xd_vals[inner_close:])
+    )
+    return new_types, new_vals
+
+
+def _iter_paper_viewports(layout) -> List[Any]:
+    """Return PaperSpace AcDbViewport entities, skipping index 0 (overall sheet viewport)."""
+    blk = layout.Block
+    count = int(blk.Count)
+    vps: List[Any] = []
+    for idx in range(1, count):
+        ent = blk.Item(idx)
+        if getattr(ent, "ObjectName", "") == "AcDbViewport":
+            vps.append(ent)
+    return vps
+
+
+@mcp.tool()
+def manage_viewport_layers(
+    layout_name: str,
+    action: str = "list",
+    layer_patterns: Optional[Union[str, List[str]]] = None,
+    viewport_handles: Optional[List[str]] = None,
+    ensure_globally_visible: bool = False,
+    expected_full_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Inspect, freeze, thaw, or reset per-viewport layer overrides (VP Freeze) on a PaperSpace layout
+    using native ACAD/MVIEW XData—without interactive VPLAYER prompts.
+    """
+    act = (action or "").strip().lower()
+    if act not in {"list", "freeze", "thaw", "reset"}:
+        raise ValueError("action must be one of: 'list', 'freeze', 'thaw', 'reset'.")
+    patterns = _parse_patterns(layer_patterns)
+    if act in {"freeze", "thaw"} and not patterns:
+        raise ValueError(f"layer_patterns is required when action='{act}'.")
+
+    with autocad_session() as (acad, doc):
+        def _run():
+            if expected_full_path is not None:
+                _checked_document_path(acad, doc, expected_full_path)
+
+            target_layout = None
+            for idx in range(int(doc.Layouts.Count)):
+                lyt = doc.Layouts.Item(idx)
+                if str(lyt.Name).casefold() == layout_name.strip().casefold():
+                    target_layout = lyt
+                    break
+            if target_layout is None:
+                raise ValueError(f"Layout not found: {layout_name}")
+            if bool(target_layout.ModelType):
+                raise ValueError("manage_viewport_layers only applies to PaperSpace layouts, not Model.")
+
+            vps = _iter_paper_viewports(target_layout)
+            if viewport_handles:
+                wanted = {h.strip().upper() for h in viewport_handles if h.strip()}
+                vps = [vp for vp in vps if str(vp.Handle).upper() in wanted]
+
+            all_layers = [doc.Layers.Item(i) for i in range(int(doc.Layers.Count))]
+            matched_layers = (
+                [str(lyr.Name) for lyr in all_layers if _matches_any_pattern(str(lyr.Name), patterns)]
+                if patterns
+                else []
+            )
+
+            globally_unfrozen = 0
+            if ensure_globally_visible and act in {"freeze", "thaw", "reset"}:
+                clayer = str(doc.GetVariable("CLAYER")).casefold()
+                for lyr in all_layers:
+                    lname = str(lyr.Name)
+                    if patterns and not _matches_any_pattern(lname, patterns):
+                        continue
+                    with contextlib.suppress(Exception):
+                        lyr.LayerOn = True
+                    if lname.casefold() != clayer:
+                        with contextlib.suppress(Exception):
+                            lyr.Freeze = False
+                    globally_unfrozen += 1
+
+            vp_reports: List[Dict[str, Any]] = []
+            if act == "list":
+                for vp in vps:
+                    xd_types, xd_vals = vp.GetXData("ACAD")
+                    _, _, frozen = _find_mview_frozen_slice(list(xd_types), list(xd_vals))
+                    vp_reports.append(
+                        {
+                            "handle": str(vp.Handle),
+                            "frozen_layers": frozen,
+                            "frozen_count": len(frozen),
+                        }
+                    )
+            else:
+                with autocad_undo_group(doc):
+                    for vp in vps:
+                        xd_types_raw, xd_vals_raw = vp.GetXData("ACAD")
+                        xd_types = list(xd_types_raw)
+                        xd_vals = list(xd_vals_raw)
+                        _, _, before = _find_mview_frozen_slice(xd_types, xd_vals)
+
+                        if act == "freeze":
+                            seen = {name.casefold() for name in before}
+                            after = list(before)
+                            for name in matched_layers:
+                                if name.casefold() not in seen:
+                                    after.append(name)
+                                    seen.add(name.casefold())
+                        elif act == "thaw":
+                            after = [
+                                name for name in before if not _matches_any_pattern(name, patterns)
+                            ]
+                        else:  # reset
+                            after = []
+
+                        new_types, new_vals = _rebuild_mview_xdata(xd_types, xd_vals, after)
+                        t_var, v_var = _xdata_variants(new_types, new_vals)
+                        vp.SetXData(t_var, v_var)
+                        vp.Update()
+                        vp_reports.append(
+                            {
+                                "handle": str(vp.Handle),
+                                "frozen_before": before,
+                                "frozen_after": after,
+                                "frozen_count": len(after),
+                            }
+                        )
+                with contextlib.suppress(Exception):
+                    doc.Regen(1)
+
+            return {
+                "layout": str(target_layout.Name),
+                "action": act,
+                "matched_layers": matched_layers,
+                "globally_unfrozen_count": globally_unfrozen,
+                "viewports": vp_reports,
+            }
+
+        return com_retry(_run)
+
+
+@mcp.tool()
+def manage_layers(
+    action: str = "list",
+    pattern: Union[str, List[str]] = "*",
+    on: Optional[bool] = None,
+    frozen: Optional[bool] = None,
+    locked: Optional[bool] = None,
+    color: Optional[int] = None,
+    linetype: Optional[str] = None,
+    lineweight: Optional[int] = None,
+    plottable: Optional[bool] = None,
+    expected_full_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """List, create, or batch-update AutoCAD layers by name or wildcard pattern."""
+    act = (action or "").strip().lower()
+    if act not in {"list", "create", "update"}:
+        raise ValueError("action must be one of: 'list', 'create', 'update'.")
+    patterns = _parse_patterns(pattern) or ["*"]
+
+    def _apply_props(lyr, active_clayer: str, warnings: List[str]) -> Dict[str, Any]:
+        lname = str(lyr.Name)
+        if on is not None:
+            lyr.LayerOn = bool(on)
+        if frozen is not None:
+            if bool(frozen) and lname.casefold() == active_clayer.casefold():
+                warnings.append(f"Skipped freezing active CLAYER '{lname}'.")
+            else:
+                lyr.Freeze = bool(frozen)
+        if locked is not None:
+            lyr.Lock = bool(locked)
+        if color is not None:
+            lyr.color = int(color)
+        if linetype is not None:
+            lyr.Linetype = str(linetype)
+        if lineweight is not None:
+            lyr.Lineweight = int(lineweight)
+        if plottable is not None:
+            lyr.Plottable = bool(plottable)
+        return {
+            "name": lname,
+            "on": bool(lyr.LayerOn),
+            "frozen": bool(lyr.Freeze),
+            "locked": bool(lyr.Lock),
+            "color": int(lyr.color),
+            "linetype": str(getattr(lyr, "Linetype", "")),
+            "lineweight": int(getattr(lyr, "Lineweight", -3)),
+            "plottable": bool(getattr(lyr, "Plottable", True)),
+            "is_xref": "|" in lname,
+        }
+
+    with autocad_session() as (acad, doc):
+        def _run():
+            if expected_full_path is not None:
+                _checked_document_path(acad, doc, expected_full_path)
+
+            active_clayer = str(doc.GetVariable("CLAYER"))
+            warnings: List[str] = []
+
+            if act == "list":
+                layers_out = []
+                for idx in range(int(doc.Layers.Count)):
+                    lyr = doc.Layers.Item(idx)
+                    if _matches_any_pattern(str(lyr.Name), patterns):
+                        layers_out.append(
+                            {
+                                "name": str(lyr.Name),
+                                "on": bool(lyr.LayerOn),
+                                "frozen": bool(lyr.Freeze),
+                                "locked": bool(lyr.Lock),
+                                "color": int(lyr.color),
+                                "linetype": str(getattr(lyr, "Linetype", "")),
+                                "lineweight": int(getattr(lyr, "Lineweight", -3)),
+                                "plottable": bool(getattr(lyr, "Plottable", True)),
+                                "is_xref": "|" in str(lyr.Name),
+                            }
+                        )
+                return {
+                    "action": "list",
+                    "active_layer": active_clayer,
+                    "count": len(layers_out),
+                    "layers": layers_out,
+                }
+
+            if act == "create":
+                if any("*" in p or "?" in p for p in patterns):
+                    raise ValueError("Wildcards are not allowed when action='create'.")
+                created = []
+                with autocad_undo_group(doc):
+                    for name in patterns:
+                        lyr = doc.Layers.Add(name)
+                        created.append(_apply_props(lyr, active_clayer, warnings))
+                return {
+                    "action": "create",
+                    "count": len(created),
+                    "layers": created,
+                    "warnings": warnings,
+                }
+
+            updated = []
+            with autocad_undo_group(doc):
+                for idx in range(int(doc.Layers.Count)):
+                    lyr = doc.Layers.Item(idx)
+                    if _matches_any_pattern(str(lyr.Name), patterns):
+                        updated.append(_apply_props(lyr, active_clayer, warnings))
+            return {
+                "action": "update",
+                "count": len(updated),
+                "layers": updated,
+                "warnings": warnings,
+            }
+
+        return com_retry(_run)
+
+
+@mcp.tool()
+def manage_xrefs(
+    action: str = "list",
+    xref_names: Optional[Union[str, List[str]]] = None,
+    expected_full_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """List, reload, unload, or detach external references (Xrefs) in the active drawing."""
+    act = (action or "").strip().lower()
+    if act not in {"list", "reload", "unload", "detach"}:
+        raise ValueError("action must be one of: 'list', 'reload', 'unload', 'detach'.")
+    patterns = _parse_patterns(xref_names)
+
+    if act == "detach":
+        if not patterns or any("*" in p or "?" in p for p in patterns):
+            raise ValueError("Explicit non-wildcard xref_names are required when action='detach'.")
+
+    with autocad_session() as (acad, doc):
+        def _run():
+            if expected_full_path is not None:
+                _checked_document_path(acad, doc, expected_full_path)
+
+            xref_blocks = []
+            for idx in range(int(doc.Blocks.Count)):
+                blk = doc.Blocks.Item(idx)
+                if bool(getattr(blk, "IsXRef", False)):
+                    xref_blocks.append(blk)
+
+            instance_counts: Dict[str, int] = {}
+            for idx in range(int(doc.ModelSpace.Count)):
+                ent = doc.ModelSpace.Item(idx)
+                if getattr(ent, "ObjectName", "") == "AcDbBlockReference":
+                    bname = str(getattr(ent, "Name", "")).casefold()
+                    instance_counts[bname] = instance_counts.get(bname, 0) + 1
+
+            matched = [
+                blk
+                for blk in xref_blocks
+                if not patterns or _matches_any_pattern(str(blk.Name), patterns)
+            ]
+
+            if act == "list":
+                items = [
+                    {
+                        "name": str(blk.Name),
+                        "path": str(getattr(blk, "Path", "")),
+                        "instances": instance_counts.get(str(blk.Name).casefold(), 0),
+                    }
+                    for blk in matched
+                ]
+                return {"action": "list", "count": len(items), "xrefs": items}
+
+            affected: List[str] = []
+            with suppress_autocad_dialogs(doc), autocad_undo_group(doc):
+                for blk in matched:
+                    bname = str(blk.Name)
+                    if act == "reload":
+                        blk.Reload()
+                    elif act == "unload":
+                        blk.Unload()
+                    elif act == "detach":
+                        blk.Detach()
+                    affected.append(bname)
+            return {"action": act, "count": len(affected), "affected": affected}
+
+        return com_retry(_run)
+
+
+@mcp.tool()
+def query_entities(
+    space: str = "Model",
+    layer_pattern: Union[str, List[str]] = "*",
+    object_types: Optional[List[str]] = None,
+    bbox: Optional[List[float]] = None,
+    text_contains: str = "",
+    limit: int = 200,
+    expected_full_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Query ModelSpace or a PaperSpace layout for entities with layer, type, bbox, and text filters."""
+    if bbox is not None and len(bbox) != 4:
+        raise ValueError("bbox must be [min_x, min_y, max_x, max_y].")
+    patterns = _parse_patterns(layer_pattern) or ["*"]
+    type_filter = {t.strip().casefold() for t in object_types if t.strip()} if object_types else None
+    text_needle = (text_contains or "").strip().casefold()
+    cap = max(1, min(int(limit), 1000))
+
+    with autocad_session() as (acad, doc):
+        def _query():
+            if expected_full_path is not None:
+                _checked_document_path(acad, doc, expected_full_path)
+
+            if space.strip().casefold() == "model":
+                container = doc.ModelSpace
+                resolved_space = "Model"
+            else:
+                target_layout = None
+                for idx in range(int(doc.Layouts.Count)):
+                    lyt = doc.Layouts.Item(idx)
+                    if str(lyt.Name).casefold() == space.strip().casefold():
+                        target_layout = lyt
+                        break
+                if target_layout is None:
+                    raise ValueError(f"Layout not found: {space}")
+                container = target_layout.Block
+                resolved_space = str(target_layout.Name)
+
+            matched_count = 0
+            total_area = 0.0
+            total_length = 0.0
+            by_layer: Dict[str, int] = {}
+            by_type: Dict[str, int] = {}
+            entities: List[Dict[str, Any]] = []
+
+            for idx in range(int(container.Count)):
+                ent = container.Item(idx)
+                obj_name = str(getattr(ent, "ObjectName", ""))
+                lname = str(getattr(ent, "Layer", ""))
+                if type_filter is not None and obj_name.casefold() not in type_filter:
+                    continue
+                if not _matches_any_pattern(lname, patterns):
+                    continue
+
+                eb_list: Optional[List[float]] = None
+                try:
+                    eb = _read_bbox(ent)
+                    if eb:
+                        eb_list = [
+                            round(eb["x1"], 4),
+                            round(eb["y1"], 4),
+                            round(eb["x2"], 4),
+                            round(eb["y2"], 4),
+                        ]
+                except Exception:
+                    eb_list = None
+
+                if bbox is not None:
+                    if eb_list is None or (
+                        eb_list[2] < bbox[0]
+                        or eb_list[0] > bbox[2]
+                        or eb_list[3] < bbox[1]
+                        or eb_list[1] > bbox[3]
+                    ):
+                        continue
+
+                txt_val = getattr(ent, "TextString", None)
+                if text_needle:
+                    if txt_val is None or text_needle not in str(txt_val).casefold():
+                        continue
+
+                matched_count += 1
+                by_layer[lname] = by_layer.get(lname, 0) + 1
+                by_type[obj_name] = by_type.get(obj_name, 0) + 1
+
+                area_val = None
+                with contextlib.suppress(Exception):
+                    area_val = round(float(ent.Area), 4)
+                    total_area += area_val
+
+                length_val = None
+                with contextlib.suppress(Exception):
+                    length_val = round(float(ent.Length), 4)
+                    total_length += length_val
+
+                if len(entities) < cap:
+                    item: Dict[str, Any] = {
+                        "handle": str(getattr(ent, "Handle", "")),
+                        "object_name": obj_name,
+                        "layer": lname,
+                        "bbox": eb_list,
+                    }
+                    if hasattr(ent, "Closed"):
+                        item["closed"] = bool(ent.Closed)
+                    if area_val is not None:
+                        item["area"] = area_val
+                    if length_val is not None:
+                        item["length"] = length_val
+                    if txt_val is not None:
+                        item["text"] = str(txt_val)
+                    if obj_name == "AcDbBlockReference":
+                        item["block_name"] = str(
+                            getattr(ent, "EffectiveName", getattr(ent, "Name", ""))
+                        )
+                    entities.append(item)
+
+            return {
+                "space": resolved_space,
+                "matched_count": matched_count,
+                "returned_count": len(entities),
+                "truncated": matched_count > len(entities),
+                "total_area": round(total_area, 4),
+                "total_length": round(total_length, 4),
+                "by_layer": by_layer,
+                "by_type": by_type,
+                "entities": entities,
+            }
+
+        return com_retry(_query)
+
+
+BATCH_ALLOWED_TOOLS = {
+    "ensure_layer",
+    "manage_layers",
+    "manage_viewport_layers",
+    "draw_line",
+    "draw_polyline",
+    "draw_mtext",
+    "draw_mleader",
+    "draw_table",
+    "draw_hatch_closed",
+    "move_entities",
+    "copy_entities_basepoint",
+    "scale_entities",
+    "edit_text_by_handle",
+    "delete_entity_by_handle",
+    "insert_or_configure_block",
+    "draw_level_datum",
+    "draw_aligned_dim",
+    "draw_dim_chain",
+    "draw_grid_balloon",
+    "draw_section_mark",
+    "draw_interior_elevation_mark",
+    "draw_enlarged_detail_callout",
+}
+
+
+@mcp.tool()
+def batch_execute(
+    operations: List[Dict[str, Any]],
+    expected_full_path: Optional[str] = None,
+    stop_on_error: bool = True,
+) -> Dict[str, Any]:
+    """
+    Execute multiple drafting or management tool calls inside a single AutoCAD Undo Mark.
+    Each operation must be {'tool': '<tool_name>', 'args': {...}}.
+    """
+    if not operations:
+        raise ValueError("operations must be a non-empty list.")
+    for idx, op in enumerate(operations):
+        if not isinstance(op, dict):
+            raise ValueError(f"Operation at index {idx} must be a dict.")
+        tname = str(op.get("tool", "")).strip()
+        if tname not in BATCH_ALLOWED_TOOLS:
+            raise ValueError(f"Tool '{tname}' at index {idx} is not allowed in batch_execute.")
+        args = op.get("args", {})
+        if not isinstance(args, dict):
+            raise ValueError(f"Operation 'args' at index {idx} must be a dict.")
+
+    with autocad_session() as (acad, doc):
+        if expected_full_path is not None:
+            _checked_document_path(acad, doc, expected_full_path)
+
+        results: List[Dict[str, Any]] = []
+        succeeded = 0
+        failed = 0
+
+        with autocad_undo_group(doc):
+            for idx, op in enumerate(operations):
+                tname = str(op["tool"]).strip()
+                args = dict(op.get("args") or {})
+                fn = globals().get(tname)
+                if not callable(fn):
+                    raise RuntimeError(f"Batch tool '{tname}' is not callable.")
+                try:
+                    out = fn(**args)
+                    results.append({"index": idx, "tool": tname, "ok": True, "result": out})
+                    succeeded += 1
+                except Exception as exc:
+                    failed += 1
+                    results.append({"index": idx, "tool": tname, "ok": False, "error": str(exc)})
+                    if stop_on_error:
+                        break
+
+        return {
+            "status": "completed" if failed == 0 else "partial_or_failed",
+            "total": len(operations),
+            "succeeded": succeeded,
+            "failed": failed,
+            "undo_grouped": True,
+            "results": results,
+        }
+
+
+@mcp.tool()
+def dxf_inspect(dxf_path: str) -> Dict[str, Any]:
+    """Headlessly inspect a .dxf file (layers, layouts, units, entity counts, extents) without AutoCAD."""
+    return headless_dxf.inspect_dxf(dxf_path)
+
+
+@mcp.tool()
+def dxf_query_entities(
+    dxf_path: str,
+    layer_pattern: str = "*",
+    entity_types: Optional[List[str]] = None,
+    bbox: Optional[List[float]] = None,
+    text_contains: str = "",
+    limit: int = 200,
+) -> Dict[str, Any]:
+    """Headlessly query ModelSpace entities in a .dxf file without AutoCAD."""
+    return headless_dxf.query_dxf_entities(
+        dxf_path=dxf_path,
+        layer_pattern=layer_pattern,
+        entity_types=entity_types,
+        bbox=bbox,
+        text_contains=text_contains,
+        limit=limit,
+    )
+
+
+@mcp.tool()
+def dxf_audit_quality(dxf_path: str) -> Dict[str, Any]:
+    """Headlessly audit a .dxf file for duplicate hatches, zero-length lines, and empty text."""
+    return headless_dxf.audit_dxf_quality(dxf_path)
+
 
 def main() -> None:
     logger.info("Starting AutoCAD MCP Server (stdio) for Google Antigravity...")
