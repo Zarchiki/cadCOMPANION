@@ -53,3 +53,12 @@ tmp/
 *.sublime-workspace
 .DS_Store
 Thumbs.db
+
+# Local CAD donors, native add-ins and AutoCAD backups
+/Blocks/
+/symbol_native/
+*.bak
+*.dwl
+*.dwl2
+/native/bin/
+/native/obj/

@@ -1,6 +1,6 @@
 # cadCOMPANION
 
-High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`FastMCP`, stdio transport, **51 tools**) and AI Drafting Companion designed for Google Antigravity, Claude Desktop, and Gemini/MCP clients on Windows.
+**AutoCAD Model Context Protocol (MCP) Server** (`FastMCP`, stdio transport, **53 tools**) for drafting with Google Antigravity, Claude Desktop, and Gemini/MCP clients on Windows.
 
 ---
 
@@ -12,7 +12,7 @@ High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`F
 
 ### 2. Operator-Safe Fail-Fast (`CMDACTIVE`), COM Lock & Undo Grouping
 - **Thread-Safe COM Serialization**: `_COM_LOCK` (`threading.RLock`) serializes concurrent tool calls against single-threaded AutoCAD.
-- **Atomic Undo Grouping**: Multi-step mutations (`batch_execute`, `manage_layers`, `manage_viewport_layers`, `manage_xrefs`) are wrapped in `StartUndoMark` / `EndUndoMark` so a single `Ctrl+Z` reverts the entire batch.
+- Multi-step changes request an AutoCAD undo group. Inspect `undo_grouped` and the drawing after a partial failure. Earlier operations may already have changed the document.
 - **`com_retry()`** retries transient `RPC_E_CALL_REJECTED` errors with backoff **without** secretly sending `ESC` to the user's session.
 - **`ensure_command_idle()`** refuses to execute another tool while `CMDACTIVE > 0`, protecting any active operator command.
 - Explicit command cancellation is isolated to **`cancel_active_command`**, which sends Win32 `VK_ESCAPE` messages only when explicitly invoked.
@@ -33,7 +33,25 @@ High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`F
 
 ---
 
-## Complete MCP Tool Reference (51 Tools)
+## Workshop batches
+
+Pass an ordered list of operations to `batch_execute(operations, dry_run=True)` before writing. This checks argument schemas, basic geometry and references offline. Resolve document, layer, pattern and plot compatibility separately. For a live batch use the confirmed absolute `expected_full_path` of the intended writable millimetre DWG. Keep one batch per dependency chain.
+
+Use `bind_handle_as` on a line, polyline, circle, single-line text or individual aligned dimension to capture the new entity's handle. Bindings are local to one dispatch. Only hatch outer and inner handles may refer to an earlier closed polyline or circle. A minimal operations list follows.
+
+```json
+[
+  {"tool":"draw_polyline","bind_handle_as":"face","args":{"points":[[0,0],[80,0],[80,60],[0,60]],"closed":true}},
+  {"tool":"draw_circle","bind_handle_as":"hole","args":{"x":40,"y":30,"radius":5}},
+  {"tool":"draw_hatch_closed","args":{"outer_handle":"$HANDLE:face","inner_handles":["$HANDLE:hole"],"pattern_name":"ANSI31"}}
+]
+```
+
+Bound batches allow creation, hatching, annotation and layer setup only. They preserve existing layer styles and stop at the first error. Nested calls use the pinned document and recheck its path. Use `model_mm=true` on `draw_aligned_dim` for decimal millimetres and scale multipliers of 1. The required text and offset sizes still depend on the target plot scale.
+
+Check `status`, `succeeded`, `failed`, `results` and returned `handles` by mark. A failed operation may have created geometry before the error. Inspect the target and reconcile existing objects before any retry. Save and plot separately when authorized. Reopen to measure the actual drawing.
+
+## Complete MCP Tool Reference (53 Tools)
 
 ### Session, Inspection & File Operations (10)
 | Tool | Description |
@@ -62,14 +80,16 @@ High-performance, popup-free **AutoCAD Model Context Protocol (MCP) Server** (`F
 | `inspect_layout_template` | Inspects title-block safe zones, margins, and existing viewports on a layout tab. |
 | `place_enlarged_viewport_auto` | Automatically places and scales an enlarged Paper Space viewport inside detected safe zones. |
 
-### Core Geometry, Layers, Xrefs & Queries (11)
+### Core Geometry, Layers, Xrefs & Queries (13)
 | Tool | Description |
 | :--- | :--- |
-| `ensure_layer` | Creates a layer if missing and sets its ACI color (`1`=Red, `2`=Yellow, `3`=Green, `7`=White). |
+| `ensure_layer` | Creates a layer with ACI color and optional `lineweight_mm` and `linetype`. Use `preserve_existing=true` to keep existing layer properties. |
 | `manage_layers` | Lists, creates, or batch-updates layers (`on`, `frozen`, `locked`, `color`, `linetype`, `lineweight`, `plottable`) with active `CLAYER` guard. |
 | `manage_xrefs` | Lists, reloads, unloads, or detaches external references (Xrefs) with wildcard-detach protection. |
 | `query_entities` | Queries ModelSpace or a PaperSpace layout by layer wildcard, object type, 2D `bbox`, and text substring with area/length totals. |
-| `draw_line` | Draws a 2D/3D line segment on a target layer. |
+| `draw_line` | Draws a 2D line segment on a target layer. |
+| `draw_circle` | Draws a native circle from x, y and radius. |
+| `draw_text` | Draws native single-line TEXT from x, y, text and height. |
 | `draw_polyline` | Draws an open or closed `LightWeightPolyline` from 2D coordinate points. |
 | `move_entities` | Moves entities by handle using a displacement vector. |
 | `copy_entities_basepoint` | Copies entities by handle from a basepoint to target points. |
@@ -183,7 +203,7 @@ uv run --with pytest pytest -v
 ```
 
 ### Project Structure
-- `autocad_mcp_server.py` — FastMCP server & 51 AutoCAD/DXF MCP tools
+- `autocad_mcp_server.py` — FastMCP server and 53 AutoCAD/DXF MCP tools
 - `headless_dxf.py` — Zero-AutoCAD DXF inspection, spatial query, and QA engine (`ezdxf`)
 - `agent_preflight_guard.py` — Scale math, margin bands, and portable state guard
 - `context_pruner.py` — Sheet/keyword skill router
@@ -193,3 +213,21 @@ uv run --with pytest pytest -v
 
 ## License
 MIT License. See [LICENSE](LICENSE).
+
+## Native symbol library (optional local setup)
+
+Version 1.3 adds the connection probe, workshop batch operations and optional native symbol placement. The Python package and repository do not redistribute CAD drawings, AutoCAD backups or native DLL binaries. The rest of the Python tools install independently.
+
+- **CADCOMPANION_CORE_CONSOLE:** Absolute path to the AutoCAD 2026 Core Console executable. Without an override, it is located on PATH or under the usual Windows Program Files installation.
+- **CADCOMPANION_SYMBOL_DIR:** Absolute directory containing the matching approved SectionSYM.dwg and ElevationSYM.dwg. For a source checkout the fallback is its private Blocks folder. The pinned SHA-256 fingerprints are checked before use; do not substitute project drawings.
+- **CADCOMPANION_NATIVE_DLL:** Absolute path to the trusted local SymbolLibraryFourWay.dll compiled for AutoCAD 2026. For a source checkout the fallback is its private symbol_native folder. This is a separate deployment prerequisite, not part of the wheel. Build from the included native source with dotnet build native/SymbolLibraryFourWay.csproj -c Release (use -p:AutoCadDir=... for a nonstandard install). Then point this setting to the built DLL.
+
+Use place_library_symbols without placements to list the supported markers. Preview a saved DWG with dry_run before placing; the source is preserved and the new output must be beside it. Missing native prerequisites return HOLD, not a freehand fallback. Confirm drawing and plotted sheet before issue. The connection probe is read-only and never grants write authority.
+
+For local automated checks on Windows with the project dependencies and pytest installed:
+
+    python -m pytest -q
+
+## Update alert
+
+Ask the MCP client to run check_cadcompanion_update for a read-only version check against the public GitHub main branch. For a startup alert, set CADCOMPANION_UPDATE_ALERT=1 in the MCP server's environment. Startup checking is off by default; when enabled it checks in the background and logs only when a newer stable version is available. A network failure does not block startup. The check sends no drawing or account data, and never downloads or installs an update.

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>SymbolLibraryFourWay</AssemblyName>
+    <NuGetAudit>false</NuGetAudit>
+    <RestoreSources>$(MSBuildProjectDirectory)</RestoreSources>
+    <AutoCadDir Condition="'$(AutoCadDir)' == ''">$(ProgramFiles)\Autodesk\AutoCAD 2026</AutoCadDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="AcCoreMgd"><HintPath>$(AutoCadDir)\AcCoreMgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AcDbMgd"><HintPath>$(AutoCadDir)\AcDbMgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="AcMgd"><HintPath>$(AutoCadDir)\AcMgd.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="VerifyAutoCadSdk" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(AutoCadDir)\AcCoreMgd.dll') Or !Exists('$(AutoCadDir)\AcDbMgd.dll') Or !Exists('$(AutoCadDir)\AcMgd.dll')" Text="Set AutoCadDir to the installed AutoCAD 2026 folder containing the managed assemblies." />
+  </Target>
+</Project>

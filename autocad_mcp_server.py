@@ -10,6 +10,7 @@
 
 import contextlib
 import fnmatch
+import inspect
 import io
 import logging
 import math
@@ -20,6 +21,8 @@ import tempfile
 import threading
 import time
 import unicodedata
+from contextvars import ContextVar
+from functools import lru_cache
 from typing import List, Dict, Any, Optional, Tuple, Union
 
 import headless_dxf
@@ -31,6 +34,7 @@ import win32com.client
 import win32con
 import win32gui
 from mcp.server.fastmcp import FastMCP, Image
+from pydantic import ConfigDict, TypeAdapter
 
 # CRITICAL FOR ANTIGRAVITY: Log strictly to stderr, never stdout!
 logging.basicConfig(
@@ -47,6 +51,7 @@ RPC_E_CALL_REJECTED = -2147418111
 
 # Re-entrant lock serializing COM calls against single-threaded AutoCAD
 _COM_LOCK = threading.RLock()
+_BATCH_SESSION = ContextVar("cadcompanion_batch_session", default=None)
 
 # Commands forbidden from raw execution to prevent hanging AutoCAD
 BLOCKED_COMMANDS = {"QUIT", "_QUIT", "EXIT", "_EXIT", "CLOSE", "CLOSEALL", "QSAVE", "SAVEAS"}
@@ -103,6 +108,9 @@ def force_escape_autocad(hwnd: Optional[int] = None, presses: int = 2) -> bool:
 
 def com_retry(func, retries: int = 6, delay: float = 0.35):
     """Retry transient COM rejection without cancelling the operator's command."""
+    # A rejected Update() after an Add*() cannot safely replay the entire writer.
+    if _BATCH_SESSION.get() is not None:
+        retries = 1
     for attempt in range(retries):
         try:
             return func()
@@ -226,7 +234,7 @@ def autocad_undo_group(doc):
     except Exception:
         started = False
     try:
-        yield
+        yield started
     finally:
         if started and hasattr(doc, "EndUndoMark"):
             with contextlib.suppress(Exception):
@@ -236,11 +244,26 @@ def autocad_undo_group(doc):
 @contextlib.contextmanager
 def autocad_session(auto_cancel_active: bool = True):
     """Attach to an active drawing and normally require its command line to be idle."""
+    pinned = _BATCH_SESSION.get()
+    if pinned is not None:
+        acad, doc, path = pinned
+        _checked_document_path(acad, doc, path)
+        if auto_cancel_active:
+            ensure_command_idle(acad, doc)
+        yield acad, doc
+        return
     with _autocad_application() as acad:
         doc = com_retry(lambda: acad.ActiveDocument)
         if auto_cancel_active:
             ensure_command_idle(acad, doc)
         yield acad, doc
+
+
+@mcp.tool()
+def connection_status(expected_full_path: Optional[str] = None, mode: str = "quick") -> Dict[str, Any]:
+    """Check the existing AutoCAD COM connection; quick or recover_read. No launch or write."""
+    from connection_worker import connection_probe
+    return connection_probe(expected_full_path, mode, _COM_LOCK)
 
 
 @mcp.tool()
@@ -548,15 +571,71 @@ def capture_drawing_view(
 # Basic Drawing & Entity Tools
 # ============================================================================
 
+def _lineweight_code(mm: float) -> int:
+    allowed = {0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211}
+    if not math.isfinite(mm) or round(mm * 100) not in allowed or mm != round(mm * 100) / 100:
+        raise ValueError("Use a standard AutoCAD lineweight in mm.")
+    return round(mm * 100)
+
+
 @mcp.tool()
-def ensure_layer(layer_name: str, color_index: int = 7) -> str:
-    """Create a layer if it does not exist and set its ACI color (1=Red, 2=Yellow, 3=Green, 7=White)."""
+def ensure_layer(layer_name: str, color_index: int = 7, preserve_existing: bool = False,
+                 lineweight_mm: Optional[float] = None, linetype: Optional[str] = None) -> str:
+    """Create a layer with an ACI color. Set preserve_existing to leave existing styles intact."""
+    weight = _lineweight_code(lineweight_mm) if lineweight_mm is not None else None
     with autocad_session() as (_, doc):
         def _create():
+            if preserve_existing:
+                for i in range(doc.Layers.Count):
+                    if doc.Layers.Item(i).Name.casefold() == layer_name.casefold():
+                        return f"Existing layer '{layer_name}' retained."
+            if linetype is not None and _ensure_linetype(doc, linetype).casefold() != linetype.casefold():
+                raise RuntimeError(f"Cannot load linetype {linetype!r}. Check the project linetype library.")
             layer = doc.Layers.Add(layer_name)
             layer.color = int(color_index)
+            if weight is not None:
+                layer.Lineweight = weight
+            if linetype is not None:
+                layer.Linetype = linetype
             return f"Layer '{layer_name}' ready (ACI color {color_index})."
         return com_retry(_create)
+
+
+@mcp.tool()
+def draw_circle(x: float, y: float, radius: float, layer: str = "") -> Dict[str, str]:
+    """Draw a 2D model-space circle with a positive radius in drawing units."""
+    if not all(math.isfinite(v) for v in (x, y, radius)) or radius <= 0:
+        raise ValueError("Expected finite coordinates and a positive radius.")
+    with autocad_session() as (_, doc):
+        if layer:
+            doc.Layers.Add(layer)
+        circle = doc.ModelSpace.AddCircle(pt3d(x, y), float(radius))
+        if layer:
+            circle.Layer = layer
+        circle.Update()
+        return {"status": "created", "handle": circle.Handle, "layer": circle.Layer}
+
+
+@mcp.tool()
+def draw_text(x: float, y: float, text: str, height: float, layer: str = "") -> Dict[str, str]:
+    """Draw single-line model-space TEXT at the left baseline, using the current style."""
+    if not all(math.isfinite(v) for v in (x, y, height)) or height <= 0:
+        raise ValueError("Expected finite coordinates and a positive text height.")
+    _validate_single_line(text)
+    with autocad_session() as (_, doc):
+        if layer:
+            doc.Layers.Add(layer)
+        item = doc.ModelSpace.AddText(text, pt3d(x, y), float(height))
+        if layer:
+            item.Layer = layer
+        item.Update()
+        return {"status": "created", "handle": item.Handle, "layer": item.Layer}
+
+
+def _validate_single_line(text: str) -> None:
+    if not text.strip() or len(text) > 256 or any(ord(c) < 32 for c in text):
+        raise ValueError("Expected nonempty, single-line TEXT up to 256 characters.")
+
 
 @mcp.tool()
 def draw_line(
@@ -1451,18 +1530,18 @@ def draw_hatch_closed(
             if layer:
                 doc.Layers.Add(layer)
 
-            outer_ent = doc.HandleToObject(outer_handle)
-            hatch = doc.ModelSpace.AddHatch(0, pattern_name, True)
-            outer_loop = win32com.client.VARIANT(
-                pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [outer_ent]
-            )
-            hatch.AppendOuterLoop(outer_loop)
+            def loop(handle):
+                boundary = doc.HandleToObject(handle)
+                if hasattr(boundary, "Closed") and not boundary.Closed:
+                    raise ValueError(f"Open hatch boundary {handle}.")
+                return win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [boundary])
 
-            for ih in (inner_handles or []):
-                inner_ent = doc.HandleToObject(ih)
-                inner_loop = win32com.client.VARIANT(
-                    pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [inner_ent]
-                )
+            outer_loop = loop(outer_handle)
+            inner_loops = [loop(ih) for ih in (inner_handles or [])]
+            # A new hatch must receive its outer loop before any other COM calls.
+            hatch = doc.ModelSpace.AddHatch(1, pattern_name, True)  # acHatchPatternTypePreDefined
+            hatch.AppendOuterLoop(outer_loop)
+            for inner_loop in inner_loops:
                 hatch.AppendInnerLoop(inner_loop)
 
             if pattern_name.upper() != "SOLID":
@@ -1907,10 +1986,9 @@ def draw_level_datum(
             half_tri.Layer = layer
             handles.append(half_tri.Handle)
             with contextlib.suppress(Exception):
-                h_solid = doc.ModelSpace.AddHatch(0, "SOLID", True)
-                h_solid.AppendOuterLoop(
-                    win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [half_tri])
-                )
+                outer = win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [half_tri])
+                h_solid = doc.ModelSpace.AddHatch(1, "SOLID", True)
+                h_solid.AppendOuterLoop(outer)
                 h_solid.Evaluate()
                 h_solid.Layer = layer
                 handles.append(h_solid.Handle)
@@ -1966,14 +2044,18 @@ def draw_aligned_dim(
     scale_factor: float = 100.0,
     precision: int = 0,
     layer: str = "G-ANNO-DIMS",
+    model_mm: bool = False,
 ) -> Dict[str, Any]:
     """
     Draw a single Architectural Dimension with 45-degree ArchTicks.
     - orientation: 'vertical' (90 deg for Elevation/Section heights), 'horizontal' (0 deg), or 'aligned'.
     - offset_distance: Signed offset from measured points (defaults to 10 * S if 0).
+    - model_mm: Require millimetre units with decimal, unscaled 1:1 dimension values.
     """
     with autocad_session() as (_, doc):
         def _dim():
+            if model_mm and int(doc.GetVariable("INSUNITS")) != 4:
+                raise ValueError("model_mm dimensions require INSUNITS=4.")
             u_mm = _unit_mm_factor(doc)
             s_unit = scale_factor * u_mm
             txt_h = 2.5 * s_unit
@@ -2002,15 +2084,23 @@ def draw_aligned_dim(
                 dim = doc.ModelSpace.AddDimAligned(p1, p2, dim_loc)
 
             _style_arch_dimension(dim, txt_h, precision=precision)
+            if model_mm:
+                dim.ScaleFactor = 1.0
+                dim.LinearScaleFactor = 1.0
+                dim.UnitsFormat = 2
+                dim.PrimaryUnitsPrecision = int(precision)
             dim.Layer = layer
             dim.Update()
+            bbox = None
+            with contextlib.suppress(pywintypes.com_error, AttributeError, TypeError, ValueError):
+                bbox = _read_bbox(dim)
             return {
                 "status": "created",
                 "handle": dim.Handle,
-                "measurement": round(float(dim.Measurement), 3),
-                "bbox": _read_bbox(dim),
+                "measurement": round(float(dim.Measurement), max(3, precision)),
+                "bbox": bbox,
             }
-        return com_retry(_dim)
+        return _dim() if model_mm else com_retry(_dim)
 
 
 @mcp.tool()
@@ -2328,10 +2418,9 @@ def draw_interior_elevation_mark(
                 handles.append(ptr.Handle)
 
                 with contextlib.suppress(Exception):
-                    h_fill = doc.ModelSpace.AddHatch(0, "SOLID", True)
-                    h_fill.AppendOuterLoop(
-                        win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [ptr])
-                    )
+                    outer = win32com.client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, [ptr])
+                    h_fill = doc.ModelSpace.AddHatch(1, "SOLID", True)
+                    h_fill.AppendOuterLoop(outer)
                     h_fill.Evaluate()
                     h_fill.Layer = layer
                     handles.append(h_fill.Handle)
@@ -3637,6 +3726,8 @@ BATCH_ALLOWED_TOOLS = {
     "manage_layers",
     "manage_viewport_layers",
     "draw_line",
+    "draw_circle",
+    "draw_text",
     "draw_polyline",
     "draw_mtext",
     "draw_mleader",
@@ -3657,60 +3748,188 @@ BATCH_ALLOWED_TOOLS = {
     "draw_enlarged_detail_callout",
 }
 
+_BINDABLE = {"draw_circle", "draw_text", "draw_polyline", "draw_line", "draw_aligned_dim"}
+_WORKSHOP_TOOLS = _BINDABLE | {
+    "ensure_layer", "draw_hatch_closed", "draw_level_datum", "draw_dim_chain", "draw_mleader",
+}
+_HANDLE_PREFIX = "$HANDLE:"
+_BATCH_SIGNATURES = {k: inspect.signature(globals()[k]) for k in BATCH_ALLOWED_TOOLS}
+
+
+@lru_cache(maxsize=None)
+def _arg_adapter(annotation):
+    return TypeAdapter(annotation, config=ConfigDict(strict=True, allow_inf_nan=False))
+
+
+def _validate_batch_args(tool, args):
+    signature = _BATCH_SIGNATURES[tool]
+    bound = signature.bind(**args)
+    for key, val in bound.arguments.items():
+        _arg_adapter(signature.parameters[key].annotation).validate_python(val)
+    bound.apply_defaults()
+    a = bound.arguments
+    for key in ("height", "radius", "text_height", "scale_factor", "pattern_scale"):
+        if key in a and a[key] <= 0:
+            raise ValueError(f"{key} must be positive.")
+    if "precision" in a and not 0 <= a["precision"] <= 8:
+        raise ValueError("Dimension precision must be between 0 and 8.")
+    if tool == "ensure_layer":
+        if not a["layer_name"].strip() or not 1 <= a["color_index"] <= 255:
+            raise ValueError("A layer requires a name and an ACI color from 1 to 255.")
+        if a["lineweight_mm"] is not None:
+            _lineweight_code(a["lineweight_mm"])
+        if a["linetype"] is not None and not a["linetype"].strip():
+            raise ValueError("Empty linetype name.")
+    if tool == "draw_polyline":
+        points = [tuple(p) for p in a["points"]]
+        if any(len(p) != 2 for p in points) or len(set(points)) < (3 if a["closed"] else 2):
+            raise ValueError("Insufficient distinct XY points.")
+        if any(p == q for p, q in zip(points, points[1:])):
+            raise ValueError("Zero-length polyline segment.")
+        if a["closed"]:
+            area2 = sum(x * v - y * u for (x, y), (u, v) in zip(points, points[1:] + points[:1]))
+            if not math.isfinite(area2) or area2 == 0:
+                raise ValueError("Closed polyline must have finite nonzero area.")
+    if tool == "draw_text":
+        _validate_single_line(a["text"])
+    if tool in ("draw_line", "draw_aligned_dim"):
+        mode = a.get("orientation", "aligned").strip().lower()
+        if mode not in {"aligned", "horizontal", "vertical"}:
+            raise ValueError("Unknown dimension orientation.")
+        dx, dy = a["x2"] - a["x1"], a["y2"] - a["y1"]
+        if (not dx and not dy) or (mode == "horizontal" and not dx) or (mode == "vertical" and not dy):
+            raise ValueError("Zero-length line or dimension.")
+    if tool == "draw_dim_chain" and len(set(a["coords"])) < 2:
+        raise ValueError("Need at least two distinct dimension coordinates.")
+    allowed = {
+        "manage_layers": {"list", "create", "update"},
+        "manage_viewport_layers": {"list", "freeze", "thaw", "reset"},
+        "draw_level_datum": {"left", "right"},
+        "draw_dim_chain": {"top", "bottom", "left", "right"},
+    }
+    if tool in allowed and a.get("action", a.get("side")).strip().lower() not in allowed[tool]:
+        raise ValueError("Unsupported action or side.")
+
+
+def _contains_binding(value):
+    if isinstance(value, dict):
+        return any(_contains_binding(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_contains_binding(v) for v in value)
+    return isinstance(value, str) and value.startswith(_HANDLE_PREFIX)
+
+
+def _prepare_batch(operations):
+    if not isinstance(operations, list) or not operations:
+        raise ValueError("operations must be a non-empty list.")
+    workshop = any(isinstance(op, dict) and "bind_handle_as" in op for op in operations)
+    names, boundaries, prepared = set(), set(), []
+    for idx, op in enumerate(operations):
+        if not isinstance(op, dict) or set(op) - {"tool", "args", "bind_handle_as"}:
+            raise ValueError(f"Invalid operation or extra fields at index {idx}.")
+        tool = str(op.get("tool", "")).strip()
+        if tool not in (_WORKSHOP_TOOLS if workshop else BATCH_ALLOWED_TOOLS):
+            raise ValueError(f"Tool '{tool}' at index {idx} is not allowed in batch_execute.")
+        if not isinstance(op.get("args", {}), dict):
+            raise ValueError(f"Operation 'args' at index {idx} must be a dict.")
+        args = dict(op.get("args", {}))
+        try:
+            _validate_batch_args(tool, args)
+            allowed_refs = {"outer_handle", "inner_handles"} if tool == "draw_hatch_closed" else set()
+            if any(_contains_binding(v) for k, v in args.items() if k not in allowed_refs):
+                raise ValueError("Handle references are restricted to hatch boundaries.")
+            if tool == "draw_hatch_closed":
+                refs = [args["outer_handle"], *(args.get("inner_handles") or [])]
+                if len(set(refs)) != len(refs) or not args.get("pattern_name", "ANSI31").strip():
+                    raise ValueError("Duplicate hatch boundary or empty pattern name.")
+                for ref in refs:
+                    if ref.startswith(_HANDLE_PREFIX):
+                        if ref[len(_HANDLE_PREFIX):] not in boundaries:
+                            raise ValueError(f"{ref} must reference an earlier closed polyline or circle.")
+                    elif workshop or not ref.strip():
+                        raise ValueError("Bound batches require named hatch boundaries.")
+            if workshop and tool == "ensure_layer":
+                args["preserve_existing"] = True
+            mark = op.get("bind_handle_as")
+            if "bind_handle_as" in op:
+                if (tool not in _BINDABLE or not isinstance(mark, str) or not mark.strip() or
+                        mark.strip() != mark or mark.startswith(_HANDLE_PREFIX) or mark in names):
+                    raise ValueError("Unsupported, empty or duplicate binding.")
+                names.add(mark)
+                if tool == "draw_circle" or (tool == "draw_polyline" and args.get("closed")):
+                    boundaries.add(mark)
+            prepared.append((tool, args, mark))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"Operation {idx} ({tool}): {exc}") from exc
+    return prepared, workshop
+
 
 @mcp.tool()
 def batch_execute(
     operations: List[Dict[str, Any]],
     expected_full_path: Optional[str] = None,
     stop_on_error: bool = True,
+    dry_run: bool = False,
 ) -> Dict[str, Any]:
     """
-    Execute multiple drafting or management tool calls inside a single AutoCAD Undo Mark.
-    Each operation must be {'tool': '<tool_name>', 'args': {...}}.
+    Preflight all operations before dispatch. dry_run=True does not connect to AutoCAD.
+    Optional bind_handle_as names resolve $HANDLE:mark in subsequent hatch boundaries.
+    Bound batches require an absolute expected_full_path and a writable millimetre drawing.
+    Partial results require inspection. No automatic save, rollback or replay.
     """
-    if not operations:
-        raise ValueError("operations must be a non-empty list.")
-    for idx, op in enumerate(operations):
-        if not isinstance(op, dict):
-            raise ValueError(f"Operation at index {idx} must be a dict.")
-        tname = str(op.get("tool", "")).strip()
-        if tname not in BATCH_ALLOWED_TOOLS:
-            raise ValueError(f"Tool '{tname}' at index {idx} is not allowed in batch_execute.")
-        args = op.get("args", {})
-        if not isinstance(args, dict):
-            raise ValueError(f"Operation 'args' at index {idx} must be a dict.")
+    prepared, workshop = _prepare_batch(operations)
+    if dry_run:
+        return {"status": "validated", "total": len(prepared), "dry_run": True, "handles": {},
+                "binding_names": [mark for _, _, mark in prepared if mark]}
+    if workshop and (not expected_full_path or not os.path.isabs(expected_full_path)):
+        raise ValueError("Bound batches require an absolute expected_full_path.")
 
     with autocad_session() as (acad, doc):
         if expected_full_path is not None:
             _checked_document_path(acad, doc, expected_full_path)
+        if workshop and (bool(doc.ReadOnly) or int(doc.GetVariable("INSUNITS")) != 4):
+            raise RuntimeError("Bound batches require a writable millimetre drawing (INSUNITS=4).")
 
         results: List[Dict[str, Any]] = []
+        handles: Dict[str, str] = {}
         succeeded = 0
         failed = 0
 
-        with autocad_undo_group(doc):
-            for idx, op in enumerate(operations):
-                tname = str(op["tool"]).strip()
-                args = dict(op.get("args") or {})
-                fn = globals().get(tname)
-                if not callable(fn):
-                    raise RuntimeError(f"Batch tool '{tname}' is not callable.")
+        with autocad_undo_group(doc) as grouped:
+            for idx, (tname, args, mark) in enumerate(prepared):
+                token = None
                 try:
-                    out = fn(**args)
+                    if expected_full_path is not None:
+                        _checked_document_path(acad, doc, expected_full_path)
+                        token = _BATCH_SESSION.set((acad, doc, expected_full_path))
+                    if workshop and tname == "draw_hatch_closed":
+                        args["outer_handle"] = handles[args["outer_handle"][len(_HANDLE_PREFIX):]]
+                        args["inner_handles"] = [handles[h[len(_HANDLE_PREFIX):]] for h in args.get("inner_handles") or []]
+                    out = globals()[tname](**args)
+                    if mark:
+                        handle = out.get("handle")
+                        if not isinstance(handle, str) or not handle.strip() or handle in handles.values():
+                            raise RuntimeError(f"Missing or duplicate handle for {mark}. Inspect drawing before retry.")
+                        handles[mark] = handle
                     results.append({"index": idx, "tool": tname, "ok": True, "result": out})
                     succeeded += 1
                 except Exception as exc:
                     failed += 1
                     results.append({"index": idx, "tool": tname, "ok": False, "error": str(exc)})
-                    if stop_on_error:
+                    if workshop or stop_on_error:
                         break
+                finally:
+                    if token is not None:
+                        _BATCH_SESSION.reset(token)
 
         return {
             "status": "completed" if failed == 0 else "partial_or_failed",
+            "handles": handles,
+            "dry_run": False,
             "total": len(operations),
             "succeeded": succeeded,
             "failed": failed,
-            "undo_grouped": True,
+            "undo_grouped": grouped,
             "results": results,
         }
 
@@ -3747,7 +3966,42 @@ def dxf_audit_quality(dxf_path: str) -> Dict[str, Any]:
     return headless_dxf.audit_dxf_quality(dxf_path)
 
 
+
+@mcp.tool()
+def place_library_symbols(
+    source_dwg: str = "",
+    expected_source_sha256: str = "",
+    output_dwg: str = "",
+    placements: Optional[List[Dict[str, Any]]] = None,
+    dry_run: bool = True,
+    plot_layout: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Method B: use native SectionSYM/ElevationSYM from the cadCOMPANION library, not freehand primitives. For an interior four-way mark use kind interior_elevation_4way: one native group of four existing ElevationSYM inserts.
+    Empty placements lists the catalog. To place, batch confirmed symbols on a saved millimetre DWG,
+    supply its SHA-256 and a new output DWG beside it, preview, then set dry_run=false.
+    Each placement: kind (section/elevation), x/y (WCS insertion point mm), id, sheet (destination),
+    look (N/E/S/W in WCS), layer (existing plottable layer), optional scale (default 1) and flip (0/1).
+    Section requires length in model mm; elevation must omit length. Elevation is single-direction,
+    not the legacy primitive marker. For interior_elevation_4way give x/y (group centre), sheet, layer,
+    views with four distinct N/E/S/W view IDs, optional scale or spacing_mm (group centre to bubble).
+    Existing same-name definitions, missing catalog types and unverifiable
+    writes HOLD; do not fall back to primitive drafting. Source and active AutoCAD remain untouched.
+    """
+    from library_symbols import run
+    return run(source_dwg, expected_source_sha256, output_dwg, placements, dry_run, plot_layout)
+
+
+
+@mcp.tool()
+def check_cadcompanion_update() -> Dict[str, Any]:
+    """Check public GitHub stable release metadata; does not download/install or access drawings."""
+    from cadcompanion_updates import check_for_update
+    return check_for_update()
+
+
 def main() -> None:
+    from cadcompanion_updates import start_optional_alert
+    start_optional_alert(logger)
     logger.info("Starting AutoCAD MCP Server (stdio) for Google Antigravity...")
     mcp.run(transport="stdio")
 
