@@ -1,5 +1,14 @@
 # cadCOMPANION
 
+## Pick your branch
+
+| Branch | Antigravity · Live COM | Codex · native DWG | Codex · offline DXF | What it does |
+|---|---|---|---|---|
+| [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | ✅ | — No direct Live COM from sandbox | ✅ Read-only | Read/edit live CAD and plot via COM; inspect exported DXF separately. |
+| [dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) | — Use main for Live COM | ✅ Intended route* | — Use main | No file preregistration. Add a closed polyline and save to a new DWG revision; no plotting. |
+
+\* The dotnet branch builds successfully. Native DWG writing in AutoCAD is not yet verified. AutoCAD must already be open with the plug-in loaded.
+
 > **Using Codex for native DWG editing? Use [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
 >
 > **ถ้าใช้ Codex แก้ไฟล์ DWG ใน AutoCAD ให้ใช้ [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet)** เพราะ `main` ต่อ Live COM ตรงจาก sandbox ของ Codex ไม่ได้ ส่วนการอ่าน DXF ออฟไลน์ยังใช้ได้
