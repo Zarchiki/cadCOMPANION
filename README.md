@@ -1,5 +1,31 @@
 # cadCOMPANION
 
+[คู่มือภาษาไทยและวิธีเปลี่ยนช่องทาง](README.th.md) · [Build and run the .NET queue](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md)
+
+**main · Stable v1.3.0** รองรับ Live COM และ DXF ส่วน [.NET Queue R02](https://github.com/Zarchiki/cadCOMPANION/tree/feature/cadcompanion-dotnet-queue) เป็นรุ่นทดลองแยกต่างหาก
+
+## เลือกวิธีเชื่อมต่อ AutoCAD
+
+| ช่องทาง | เหมาะกับงาน | เมื่อเชื่อมต่อไม่ได้ |
+|---|---|---|
+| [Live COM ผ่าน Desktop MCP](README.th.md#live-com) | อ่าน แก้ไข และพล็อต DWG สำเนาที่ได้รับอนุญาตบน Desktop ที่เชื่อม AutoCAD ได้ | หากมองไม่เห็น COM ใช้ .NET Queue สำหรับงานทดลองที่รองรับ |
+| [.NET Queue R02](README.th.md#dotnet-queue) | โหลด DLL ครั้งเดียวต่อรอบ AutoCAD 2026 ให้ Codex และแววส่งคิวทดสอบเส้นและวงกลมบนสำเนาเปล่า | ถ้า NETLOAD ถูกบล็อก ให้ใช้ Live COM ที่ได้รับอนุญาต ห้ามลดการตั้งค่าความปลอดภัย |
+| [DXF ออฟไลน์](README.th.md#offline-dxf) | อ่าน ค้นหา และตรวจสำเนา DXF เมื่อทั้งสองช่องทางใช้ไม่ได้ | งานเขียน DWG และพล็อตจริงยังต้องรอช่องทาง Native |
+
+**สถานะทดลอง** รุ่น R01 เขียนและเปิด DWG กลับได้แล้ว แต่พล็อตติด `eNoMatchingMedia` รุ่น R02 ยังรอยืนยัน PDF จริง ก่อนเปลี่ยนช่องทางให้ตรวจไฟล์และใบรับงานเดิมเพื่อป้องกันการเขียนซ้ำ
+
+[อ่านวิธีติดตั้ง ตัวอย่างคำสั่ง และการแก้ปัญหาฉบับภาษาไทย](README.th.md)
+
+## Choose a connection
+
+| Route | When to use it | If unavailable |
+|---|---|---|
+| Desktop MCP / Live COM | An authorized interactive Windows desktop can see the running AutoCAD instance. Use `connection_status` with a known working copy before using drawing tools. | If COM is invisible, try the [.NET queue](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md) for supported calibration jobs only. A busy application should finish its current command first. |
+| .NET Queue R02 (development) | An operator can NETLOAD the local plug-in inside AutoCAD 2026. Codex and Waew submit bounded line/circle tests on a blank copy. | If loading is blocked, use an already authorized desktop MCP connection. If PDF plotting fails, preserve and inspect the saved DWG first. |
+| Read-only DXF | Both native routes are unavailable, or inspection alone is sufficient. | Use an authorized DXF export. DWG writes and native plotting remain on hold. |
+
+Before switching, check the queue, receipts, handles and existing files. Do not submit a second write for the same work. Do not change security settings to force a connection. The .NET queue source is on the separate development branch. The stable tag below does not include it.
+
 **1.3.0 Stable** · Windows MCP servers for Antigravity and Codex over stdio.
 
 ### Connect either client
