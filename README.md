@@ -1,8 +1,6 @@
 # cadCOMPANION
 
-[คู่มือภาษาไทยและวิธีเปลี่ยนช่องทาง](README.th.md) · [Build and run the .NET queue](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md)
-
-**main · Stable v1.3.0** รองรับ Live COM และ DXF ส่วน [.NET Queue R02](https://github.com/Zarchiki/cadCOMPANION/tree/feature/cadcompanion-dotnet-queue) เป็นรุ่นทดลองแยกต่างหาก
+[คู่มือภาษาไทยและวิธีเปลี่ยนช่องทาง](README.th.md) · [Build and run the .NET queue](dotnet-queue/README.md)
 
 ## เลือกวิธีเชื่อมต่อ AutoCAD
 
@@ -20,11 +18,11 @@
 
 | Route | When to use it | If unavailable |
 |---|---|---|
-| Desktop MCP / Live COM | An authorized interactive Windows desktop can see the running AutoCAD instance. Use `connection_status` with a known working copy before using drawing tools. | If COM is invisible, try the [.NET queue](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md) for supported calibration jobs only. A busy application should finish its current command first. |
+| Desktop MCP / Live COM | An authorized interactive Windows desktop can see the running AutoCAD instance. Use `connection_status` with a known working copy before using drawing tools. | If COM is invisible, try the [.NET queue](dotnet-queue/README.md) for supported calibration jobs only. A busy application should finish its current command first. |
 | .NET Queue R02 (development) | An operator can NETLOAD the local plug-in inside AutoCAD 2026. Codex and Waew submit bounded line/circle tests on a blank copy. | If loading is blocked, use an already authorized desktop MCP connection. If PDF plotting fails, preserve and inspect the saved DWG first. |
 | Read-only DXF | Both native routes are unavailable, or inspection alone is sufficient. | Use an authorized DXF export. DWG writes and native plotting remain on hold. |
 
-Before switching, check the queue, receipts, handles and existing files. Do not submit a second write for the same work. Do not change security settings to force a connection. The .NET queue source is on the separate development branch. The stable tag below does not include it.
+Before switching, check the queue, receipts, handles and existing files. Do not submit a second write for the same work. Do not change security settings to force a connection. The .NET queue is source-only on this branch. The stable tag below does not include it.
 
 **1.3.0 Stable** · Windows MCP servers for Antigravity and Codex over stdio.
 

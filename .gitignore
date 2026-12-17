@@ -62,3 +62,8 @@ Thumbs.db
 *.dwl2
 /native/bin/
 /native/obj/
+/dotnet-queue/build-local/
+/dotnet-queue/**/*.dll
+/dotnet-queue/**/*.dwg
+/dotnet-queue/**/*.ctb
+/dotnet-queue/**/*.pdf

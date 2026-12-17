@@ -1,6 +1,6 @@
 # cadCOMPANION คู่มือภาษาไทย
 
-[English](README.md) · [วิธี build ตัวเสริม .NET](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md)
+[English](README.md) · [วิธี build ตัวเสริม .NET](dotnet-queue/README.md)
 
 ## เลือกวิธีเชื่อมต่อ
 
@@ -42,7 +42,7 @@
 
 ## วิธี 2 ใช้ .NET Queue ใน AutoCAD 2026
 
-**สถานะทดลอง** โค้ด .NET อยู่ใน branch feature/cadcompanion-dotnet-queue แยกจาก Stable v1.3.0 รุ่น R01 เขียนและเปิด DWG กลับได้จริง แต่พล็อตติด `eNoMatchingMedia` รุ่น R02 ปรับการเลือก A3 จากรายการของไดรเวอร์และตรวจสเกลแล้วในโค้ด ยังต้องยืนยัน PDF จริงใน AutoCAD
+**สถานะทดลอง** สาขานี้แยกจาก Stable v1.3.0 รุ่น R01 เขียนและเปิด DWG กลับได้จริง แต่พล็อตติด `eNoMatchingMedia` รุ่น R02 ปรับการเลือก A3 จากรายการของไดรเวอร์และตรวจสเกลแล้วในโค้ด ยังต้องยืนยัน PDF จริงใน AutoCAD
 
 เตรียม Windows x64, PowerShell 7, .NET SDK พร้อมชุดอ้างอิงและ Runtime .NET 8, Python 3.11 ขึ้นไป และ pypdfium2 สำหรับตรวจ PDF ใช้ไดรฟ์ภายในเครื่องและโฟลเดอร์ที่อนุญาตเฉพาะผู้ร่วมงานที่เชื่อถือได้ ชื่อเจ้าของงานเป็นป้ายติดตาม ไม่ใช่การยืนยันตัวตน
 
