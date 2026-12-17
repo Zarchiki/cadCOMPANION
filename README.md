@@ -4,9 +4,9 @@
 >
 > **ถ้าใช้ Codex แก้ไฟล์ DWG ใน AutoCAD ให้ใช้ [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet)** เพราะ `main` ต่อ Live COM ตรงจาก sandbox ของ Codex ไม่ได้ ส่วนการอ่าน DXF ออฟไลน์ยังใช้ได้
 
-**1.3.0 Stable** · Windows MCP servers for Antigravity and Codex over stdio. [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
+**1.3.0 Stable** · Live AutoCAD COM for Antigravity on Windows. Codex support in this release is limited to read-only offline DXF. [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
 
-**รุ่นเสถียร 1.3.0** · เชื่อม Antigravity และ Codex บน Windows ผ่าน MCP แบบ stdio อ่านภาษาไทยต่อจากอังกฤษได้ทุกหัวข้อ หรือเปิด [คู่มือภาษาไทยล้วน](README.th.md) และ [คู่มือ cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
+**รุ่นเสถียร 1.3.0** · ใช้ Live COM กับ Antigravity บน Windows ส่วน Codex ในรุ่นนี้ใช้ตรวจ DXF ออฟไลน์แบบอ่านอย่างเดียว เปิด [คู่มือภาษาไทยล้วน](README.th.md) และ [คู่มือ cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
 
 ## Choose a connection
 
