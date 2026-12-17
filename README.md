@@ -1,20 +1,8 @@
 # cadCOMPANION
 
-[คู่มือภาษาไทยและวิธีเปลี่ยนช่องทาง](README.th.md) · [Build and run the .NET queue](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md)
+**1.3.0 Stable** · Windows MCP servers for Antigravity and Codex over stdio. [Build and run the experimental .NET queue](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md)
 
-**main · Stable v1.3.0** รองรับ Live COM และ DXF ส่วน [.NET Queue R02](https://github.com/Zarchiki/cadCOMPANION/tree/feature/cadcompanion-dotnet-queue) เป็นรุ่นทดลองแยกต่างหาก
-
-## เลือกวิธีเชื่อมต่อ AutoCAD
-
-| ช่องทาง | เหมาะกับงาน | เมื่อเชื่อมต่อไม่ได้ |
-|---|---|---|
-| [Live COM ผ่าน Desktop MCP](README.th.md#live-com) | อ่าน แก้ไข และพล็อต DWG สำเนาที่ได้รับอนุญาตบน Desktop ที่เชื่อม AutoCAD ได้ | หากมองไม่เห็น COM ใช้ .NET Queue สำหรับงานทดลองที่รองรับ |
-| [.NET Queue R02](README.th.md#dotnet-queue) | โหลด DLL ครั้งเดียวต่อรอบ AutoCAD 2026 ให้ Codex และแววส่งคิวทดสอบเส้นและวงกลมบนสำเนาเปล่า | ถ้า NETLOAD ถูกบล็อก ให้ใช้ Live COM ที่ได้รับอนุญาต ห้ามลดการตั้งค่าความปลอดภัย |
-| [DXF ออฟไลน์](README.th.md#offline-dxf) | อ่าน ค้นหา และตรวจสำเนา DXF เมื่อทั้งสองช่องทางใช้ไม่ได้ | งานเขียน DWG และพล็อตจริงยังต้องรอช่องทาง Native |
-
-**สถานะทดลอง** รุ่น R01 เขียนและเปิด DWG กลับได้แล้ว แต่พล็อตติด `eNoMatchingMedia` รุ่น R02 ยังรอยืนยัน PDF จริง ก่อนเปลี่ยนช่องทางให้ตรวจไฟล์และใบรับงานเดิมเพื่อป้องกันการเขียนซ้ำ
-
-[อ่านวิธีติดตั้ง ตัวอย่างคำสั่ง และการแก้ปัญหาฉบับภาษาไทย](README.th.md)
+**รุ่นเสถียร 1.3.0** · เชื่อม Antigravity และ Codex บน Windows ผ่าน MCP แบบ stdio อ่านภาษาไทยต่อจากอังกฤษได้ทุกหัวข้อ หรือเปิด [คู่มือภาษาไทยล้วน](README.th.md) และ [วิธีติดตั้งคิว .NET รุ่นทดลอง](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md)
 
 ## Choose a connection
 
@@ -26,9 +14,23 @@
 
 Before switching, check the queue, receipts, handles and existing files. Do not submit a second write for the same work. Do not change security settings to force a connection. The .NET queue source is on the separate development branch. The stable tag below does not include it.
 
-**1.3.0 Stable** · Windows MCP servers for Antigravity and Codex over stdio.
+**Pilot status.** R01 wrote and reopened a DWG but plotting returned `eNoMatchingMedia`. The local R02 pilot produced two native AutoCAD 2026 PDFs. Both were checked for landscape A3 and 1:50 scale. Repeat calibration on the target workstation before relying on the build.
 
-### Connect either client
+## เลือกวิธีเชื่อมต่อ AutoCAD
+
+| ช่องทาง | เหมาะกับงาน | เมื่อเชื่อมต่อไม่ได้ |
+|---|---|---|
+| [Live COM ผ่าน Desktop MCP](README.th.md#live-com) | อ่าน แก้ไข และพล็อต DWG สำเนาที่ได้รับอนุญาตบน Desktop ที่เชื่อม AutoCAD ได้ | ตรวจ `connection_status` กับสำเนาที่กำหนด รอคำสั่งเดิมจบ หากมองไม่เห็น COM ใช้ .NET Queue สำหรับงานทดลองที่รองรับ |
+| [.NET Queue R02](README.th.md#dotnet-queue) | โหลด DLL ครั้งเดียวต่อรอบ AutoCAD 2026 ให้ Codex และแววส่งคิวทดสอบเส้นและวงกลมบนสำเนาเปล่า | ถ้า NETLOAD ถูกบล็อก ให้ใช้ Live COM ที่ได้รับอนุญาต ถ้าพล็อตไม่สำเร็จให้เก็บ DWG ไว้ตรวจสอบก่อน |
+| [DXF ออฟไลน์](README.th.md#offline-dxf) | อ่าน ค้นหา และตรวจสำเนา DXF เมื่อทั้งสองช่องทางใช้ไม่ได้ | งานเขียน DWG และพล็อตจริงยังต้องรอช่องทาง Native |
+
+ก่อนเปลี่ยนช่องทาง ให้ตรวจคิว ใบรับงาน handle และไฟล์ที่สร้างไว้ ห้ามส่งงานเขียนเดิมซ้ำหรือปรับลดความปลอดภัยเพื่อเชื่อมต่อ โค้ดคิว .NET อยู่ในสาขาทดลอง `feature/cadcompanion-dotnet-queue` แยกจากแท็กเสถียร `v1.3.0`
+
+**สถานะทดลอง** R01 เขียนและเปิด DWG กลับได้ แต่พล็อตติด `eNoMatchingMedia` ส่วน R02 พล็อต PDF จาก AutoCAD 2026 ได้สองรอบบนเครื่องทดลอง ตรวจขนาด A3 แนวนอนและมาตราส่วน 1:50 แล้ว ต้องทดสอบซ้ำบนเครื่องที่จะใช้จริง ผลนี้ครอบคลุมเฉพาะแบบทดสอบ
+
+## Connect either client · การเชื่อมต่อไคลเอนต์
+
+### Install the stable version
 
 Install the tagged source in a Windows Python environment. Reinstall if you already have an earlier 1.3.0 checkout. A version-only update check cannot detect a new build with the same version.
 
@@ -42,6 +44,12 @@ Get-Command cadcompanion, cadcompanion-codex
 If an existing environment still points to an older build, run `python -m pip install --force-reinstall --no-deps .` after installing dependencies.
 Use the absolute executable paths reported by Get-Command in the following examples.
 Replace the sample review folder with a dedicated local folder of disposable DXF copies.
+
+**ติดตั้งรุ่นเสถียร**
+
+ติดตั้งจากแท็กในสภาพแวดล้อม Python บน Windows หากเคยติดตั้ง 1.3.0 รุ่นก่อน ให้ติดตั้งใหม่เพราะการเทียบเลขรุ่นอย่างเดียวจะแยกสองชุดนี้ไม่ได้ หากยังชี้ไปชุดเก่า ให้ติดตั้งไลบรารีที่จำเป็นก่อน แล้วใช้ `python -m pip install --force-reinstall --no-deps .` ใช้พาธเต็มจาก `Get-Command` ในตัวอย่างถัดไป และเปลี่ยนโฟลเดอร์ตรวจงานให้เป็นที่เก็บสำเนา DXF สำหรับทดลองโดยเฉพาะ
+
+### Antigravity · Desktop MCP
 
 **Antigravity** — merge this entry into `mcp_config.json` for the desktop server (56 tools).
 Only enable desktop access in an authorized environment. Start with tool discovery.
@@ -58,6 +66,12 @@ For a live session check, use `connection_status` with the expected disposable d
   }
 }
 ```
+
+**เชื่อม Antigravity กับ AutoCAD บนเดสก์ท็อป**
+
+เพิ่มรายการข้างต้นใน `mcp_config.json` โดยเก็บรายการเดิมไว้ เปิดใช้เฉพาะบนเครื่องที่ได้รับอนุญาต ตรวจว่าเห็นเครื่องมือทั้ง 56 รายการ แล้วเรียก `connection_status` พร้อมพาธสำเนาทดลองที่ต้องการตรวจ
+
+### Codex · Read-only DXF
 
 **Codex** — add the restricted server to `config.toml`.
 
@@ -79,7 +93,13 @@ stop the read. Check the returned SHA-256 and `result.passed` for an audit.
 This channel does not start AutoCAD, modify DWGs, plot, or grant release authority.
 Both clients can use this read-only server by specifying the same executable, arguments and environment.
 
-For a direct PowerShell check:
+**เชื่อม Codex เพื่ออ่าน DXF**
+
+เพิ่มรายการใน `config.toml` แล้วเริ่มไคลเอนต์ใหม่ ช่องทางนี้ควรแสดงเฉพาะ `cad_read_dxf` ทดสอบด้วย `{"action":"inspect","path":"plan.dxf"}` บนสำเนาที่มีอยู่ ใช้ `query` เพื่อค้นหาและ `audit` เพื่อตรวจคุณภาพ ตรวจ SHA-256 และ `result.passed` ที่ส่งกลับ
+
+ระบุพาธสัมพัทธ์ภายในโฟลเดอร์ที่กำหนดและอย่าให้โปรแกรมอื่นเขียนพร้อมกัน ระบบจะหยุดอ่านหากตั้งค่าไม่ครบ พาธถูกเปลี่ยนปลายทาง หรือไฟล์เปลี่ยนระหว่างตรวจ ทั้งสองไคลเอนต์ใช้ช่องทางนี้ได้ด้วยโปรแกรม อาร์กิวเมนต์ และตัวแปรแวดล้อมชุดเดียวกัน ช่องทางนี้ไม่เปิด AutoCAD ไม่แก้ DWG ไม่พล็อต และไม่ให้สิทธิ์ออกแบบก่อสร้าง
+
+### Direct PowerShell check
 
 ```powershell
 $env:CADCOMPANION_DXF_ROOT = "D:/review-copies"
@@ -89,13 +109,19 @@ cadcompanion-codex query plan.dxf --layer A-DIM --entity-type DIMENSION
 cadcompanion-codex audit plan.dxf
 ```
 
----
+**ตรวจผ่าน PowerShell โดยตรง**
 
-## Core Safety & Reliability Architecture
+ตั้งโฟลเดอร์สำเนา แล้วตรวจสถานะ อ่านข้อมูลไฟล์ ค้นหามิติบนเลเยอร์ `A-DIM` และตรวจคุณภาพตามลำดับ
+
+## Core Safety & Reliability Architecture · ความปลอดภัยและความเสถียร
 
 ### 1. Zero Ghost Processes & Multi-Version COM Attachment
 - Attaches strictly to an already-running AutoCAD instance via `GetActiveObject` (`_get_running_autocad()`) — never spawns zombie background processes.
 - Supports multi-version ProgID fallback: `CAD_PROGID` (if set) → `AutoCAD.Application` → `AutoCAD.Application.25.1` → `AutoCAD.Application.25`.
+
+**การเชื่อมต่อ AutoCAD หลายรุ่น**
+
+ระบบใช้ `GetActiveObject` เชื่อมเฉพาะ AutoCAD ที่เปิดอยู่ โดยลอง `CAD_PROGID` หากตั้งไว้ แล้วจึงลอง `AutoCAD.Application`, `AutoCAD.Application.25.1` และ `AutoCAD.Application.25` ตามลำดับ
 
 ### 2. Operator-Safe Fail-Fast (`CMDACTIVE`), COM Lock & Undo Grouping
 - **Thread-Safe COM Serialization**: `_COM_LOCK` (`threading.RLock`) serializes concurrent tool calls against single-threaded AutoCAD.
@@ -104,21 +130,40 @@ cadcompanion-codex audit plan.dxf
 - **`ensure_command_idle()`** refuses to execute another tool while `CMDACTIVE > 0`, protecting any active operator command.
 - Explicit command cancellation is isolated to **`cancel_active_command`**, which sends Win32 `VK_ESCAPE` messages only when explicitly invoked.
 
+**ป้องกันการรบกวนผู้ใช้และจัดกลุ่ม Undo**
+
+- `_COM_LOCK` ให้คำสั่ง COM ทำงานทีละรายการ หาก `CMDACTIVE > 0` ให้รอคำสั่งเดิมจบ
+- เมื่อพบ `RPC_E_CALL_REJECTED` ระบบจะเว้นช่วงแล้วลองใหม่โดยไม่ส่ง Esc การยกเลิกต้องเรียก `cancel_active_command` โดยตรง
+- งานหลายขั้นจะขอจัดกลุ่ม Undo หากเกิดข้อผิดพลาด ให้ตรวจ `undo_grouped` และวัตถุที่อาจถูกแก้ไปแล้ว
+
 ### 3. Document Path & Concurrency Guards
 - **`expected_full_path` / `expected_active_path`**: Verifies the active DWG path has not switched mid-task before mutating, saving, switching layouts, or plotting.
 - **`edit_text_by_handle`**: Supports `expected_text` optimistic locking and `dry_run=True` previews before committing changes.
 - **`save_drawing_as`**: Resolves relative `.dwg` paths, enforces saving beside the source DWG to preserve relative Xref paths, and refuses to overwrite existing files.
 - **`plot_active_layout_pdf`**: Verifies Paper Space layout match, foreground `BACKGROUNDPLOT`, `.pc3` PDF plotter configuration, non-overwrite, and `%PDF-` header integrity.
 
+**ตรวจไฟล์เป้าหมายก่อนแก้ไข**
+
+- ใช้ `expected_full_path` หรือ `expected_active_path` ตรวจว่าแท็บยังชี้ไฟล์เดิมก่อนแก้ บันทึก เปลี่ยน Layout หรือพล็อต
+- ตรวจข้อความเดิมด้วย `expected_text` และดูตัวอย่างด้วย `dry_run=True`
+- `save_drawing_as` เก็บสำเนาข้างไฟล์เดิมเพื่อรักษาพาธ Xref และไม่เขียนทับ
+- `plot_active_layout_pdf` ตรวจ Layout ใน Paper Space การพล็อตเบื้องหน้า เครื่องพล็อต PDF แบบ `.pc3` ชื่อไฟล์ที่ไม่ซ้ำ และส่วนหัว `%PDF-`
+
 ### 4. Interactive Popup Suppression & Cross-Desktop Support
 - **`suppress_autocad_dialogs()`**: Temporarily enforces `FILEDIA=0`, `CMDDIA=0`, `ATTDIA=0`, and `ATTREQ=0`, guaranteeing restoration afterward.
-- **Cross-Desktop Compatibility**: Automatically switches to the interactive `Default` desktop (`win32service.OpenDesktop`) when invoked from sandboxed terminals.
+- Desktop access depends on the process permissions. Check `connection_status` to confirm COM visibility.
 - **Portable Relative Paths & State**: Resolves relative `.dwg`/`.pdf` paths against the active DWG directory (or `cwd`), with configurable state persistence via `CADCOMPANION_STATE_FILE`.
+
+**กล่องโต้ตอบและการมองเห็นเดสก์ท็อป**
+
+ระบบตั้ง `FILEDIA`, `CMDDIA`, `ATTDIA` และ `ATTREQ` เป็นศูนย์ชั่วคราวแล้วคืนค่าเดิม การเข้าถึงเดสก์ท็อปยังขึ้นกับสิทธิ์ของโปรเซส ให้ตรวจ `connection_status` ก่อนใช้ COM พาธสัมพัทธ์ของ DWG และ PDF อ้างอิงโฟลเดอร์แบบปัจจุบันหรือโฟลเดอร์ทำงาน ตั้งไฟล์เก็บสถานะผ่าน `CADCOMPANION_STATE_FILE`
 
 ### 5. Zero-AutoCAD Headless DXF Engine (`ezdxf`)
 - Inspect, query, and audit `.dxf` files directly via `headless_dxf.py` (`dxf_inspect`, `dxf_query_entities`, `dxf_audit_quality`) without needing AutoCAD open.
 
----
+**ตรวจ DXF โดยไม่เปิด AutoCAD**
+
+`headless_dxf.py` ใช้ `ezdxf` อ่านข้อมูล ค้นหาวัตถุ และตรวจคุณภาพผ่านเครื่องมือสามรายการข้างต้น
 
 ## Workshop batches
 
@@ -138,9 +183,17 @@ Bound batches allow creation, hatching, annotation and layer setup only. They pr
 
 Check `status`, `succeeded`, `failed`, `results` and returned `handles` by mark. A failed operation may have created geometry before the error. Inspect the target and reconcile existing objects before any retry. Save and plot separately when authorized. Reopen to measure the actual drawing.
 
-## Desktop MCP tool reference
+**ทำงานเขียนแบบเป็นชุด**
 
-### Session, Inspection & File Operations (10)
+1. เรียงคำสั่งที่พึ่งพากันในชุดเดียว ทดสอบด้วย `batch_execute(operations, dry_run=True)` เพื่อตรวจรูปแบบข้อมูล รูปทรงเบื้องต้น และการอ้างอิง ตรวจเอกสาร เลเยอร์ ลาย Hatch และการพล็อตแยกต่างหาก ระบุ `expected_full_path` เป็นพาธเต็มของสำเนา DWG หน่วยมิลลิเมตรที่อนุญาตให้เขียน
+2. ใช้ `bind_handle_as` ตั้งชื่ออ้างอิงเส้น โพลีไลน์ วงกลม ข้อความหนึ่งบรรทัด หรือมิติแนวเอียงรายตัวภายในชุดนั้น เฉพาะขอบนอกและขอบในของ Hatch เท่านั้นที่อ้างโพลีไลน์ปิดหรือวงกลมก่อนหน้าได้
+3. ชุดที่ผูก handle รองรับการสร้างวัตถุ ลงลาย ใส่คำอธิบาย และตั้งเลเยอร์ โดยคงรูปแบบเลเยอร์เดิม ตรวจพาธซ้ำ และหยุดเมื่อพบข้อผิดพลาดแรก ใช้ `model_mm=true` กับ `draw_aligned_dim` เพื่อใช้มิลลิเมตรฐานสิบและตัวคูณ 1 กำหนดขนาดตัวอักษรและระยะเยื้องตามสเกลพล็อต
+4. ตรวจ `status`, `succeeded`, `failed`, `results` และ `handles` ทีละรายการ ตรวจวัตถุที่สร้างค้างก่อนลองใหม่ บันทึกและพล็อตแยกเมื่อได้รับอนุญาต แล้วเปิดแบบกลับมาวัดจริง
+
+## Desktop MCP tool reference · เครื่องมือ Desktop MCP
+
+### Session, Inspection & File Operations (13)
+
 | Tool | Description |
 | :--- | :--- |
 | `drawing_info` | Lightweight fast-path check of live DWG path, `INSUNITS`, entity/layer/block counts, and AutoCAD version. |
@@ -154,8 +207,29 @@ Check `status`, `succeeded`, `failed`, `results` and returned `handles` by mark.
 | `audit_entities_and_hatches` | Audits Model Space entities, closed polylines, and duplicate hatches. |
 | `capture_drawing_view` | Renders the active viewport via `._-PNGOUT` with Pillow edge enhancement for visual QA/QC. |
 | `batch_execute` | Executes multiple allowlisted drafting/management tools inside a single AutoCAD Undo Mark. |
+| `connection_status` | Probe the connection without writing. |
+| `check_cadcompanion_update` | Check GitHub for updates without installing them. |
+
+**เซสชันและไฟล์ (13)**
+
+| เครื่องมือ | หน้าที่ |
+| :--- | :--- |
+| `drawing_info` | ตรวจพาธ DWG หน่วย จำนวนวัตถุ เลเยอร์ บล็อก และรุ่น AutoCAD |
+| `get_drawing_context` | อ่านจุดฐาน ขอบเขตแบบ Layout เลเยอร์ และหน่วย |
+| `open_drawing` | เปิด DWG ในเครื่องโดยตรวจพาธ แท็บว่าง และโหมดอ่านอย่างเดียว |
+| `save_drawing` | บันทึกแบบปัจจุบันครั้งเดียวเมื่อจบงาน ตรวจพาธได้ |
+| `save_drawing_as` | บันทึกสำเนาข้างต้นฉบับ ตรวจว่าไฟล์มีข้อมูลและไม่เขียนทับ |
+| `plot_active_layout_pdf` | พล็อต Paper Space ปัจจุบันด้วย PC3 ที่ตั้งไว้ แล้วตรวจส่วนหัว PDF |
+| `cancel_active_command` | ส่ง Esc เมื่อสั่งยกเลิกโดยตรง แล้วรายงาน `CMDACTIVE` |
+| `send_command_safe` | ส่งคำสั่งที่ไม่ต้องโต้ตอบเมื่อ AutoCAD ว่าง |
+| `audit_entities_and_hatches` | ตรวจวัตถุใน Model Space โพลีไลน์ปิด และ Hatch ซ้ำ |
+| `capture_drawing_view` | จับภาพวิวปัจจุบันเป็น PNG และเน้นขอบเพื่อตรวจงาน |
+| `batch_execute` | เรียกหลายคำสั่งที่อนุญาตและขอจัดกลุ่ม Undo |
+| `connection_status` | ตรวจการเชื่อมต่อแบบอ่านอย่างเดียว |
+| `check_cadcompanion_update` | ตรวจรุ่นจาก GitHub โดยไม่ติดตั้ง |
 
 ### PaperSpace Layout & Viewport Management (8)
+
 | Tool | Description |
 | :--- | :--- |
 | `layout_list` | Lightweight fast-path list of Paper Space layouts in tab order and the active tab name. |
@@ -167,7 +241,21 @@ Check `status`, `succeeded`, `failed`, `results` and returned `handles` by mark.
 | `inspect_layout_template` | Inspects title-block safe zones, margins, and existing viewports on a layout tab. |
 | `place_enlarged_viewport_auto` | Automatically places and scales an enlarged Paper Space viewport inside detected safe zones. |
 
+**Layout และ Viewport (8)**
+
+| เครื่องมือ | หน้าที่ |
+| :--- | :--- |
+| `layout_list` | แสดง Layout ตามลำดับแท็บและระบุแท็บปัจจุบัน |
+| `switch_layout` | ตรวจพาธก่อนสลับ Layout |
+| `manage_viewport_layers` | ตรวจ แช่แข็ง ยกเลิกการแช่แข็ง หรือคืนค่าเลเยอร์ราย Viewport ผ่าน XData |
+| `list_layout_tabs` | แสดงขนาดกระดาษ CTB และจำนวน Viewport ของแต่ละ Layout |
+| `batch_clone_layouts` | ทำสำเนา Layout ต้นแบบเป็นหลายแท็บ |
+| `manage_layout_tabs` | เปลี่ยนชื่อ จัดลำดับ หรือลบแท็บ Paper Space |
+| `inspect_layout_template` | ตรวจพื้นที่ว่างรอบกรอบชื่อแบบ ระยะขอบ และ Viewport เดิม |
+| `place_enlarged_viewport_auto` | วางและปรับสเกล Viewport แบบขยายในพื้นที่ที่ตรวจพบ |
+
 ### Core Geometry, Layers, Xrefs & Queries (13)
+
 | Tool | Description |
 | :--- | :--- |
 | `ensure_layer` | Creates a layer with ACI color and optional `lineweight_mm` and `linetype`. Use `preserve_existing=true` to keep existing layer properties. |
@@ -184,7 +272,26 @@ Check `status`, `succeeded`, `failed`, `results` and returned `handles` by mark.
 | `delete_entity_by_handle` | Deletes a specific entity (e.g., duplicate hatch) by its hexadecimal handle. |
 | `extract_plan_projection` | Extracts plan projection geometry along a cut line for elevation/section drafting. |
 
+**รูปทรง เลเยอร์ Xref และการค้นหา (13)**
+
+| เครื่องมือ | หน้าที่ |
+| :--- | :--- |
+| `ensure_layer` | สร้างเลเยอร์พร้อมสี ACI น้ำหนักและชนิดเส้น ใช้ `preserve_existing=true` เพื่อคงค่าเดิม |
+| `manage_layers` | แสดง สร้าง หรือปรับคุณสมบัติหลายเลเยอร์โดยตรวจเลเยอร์ปัจจุบัน |
+| `manage_xrefs` | แสดง โหลดใหม่ พัก หรือถอด Xref พร้อมป้องกันการถอดด้วย wildcard |
+| `query_entities` | ค้นใน Model หรือ Layout ตามเลเยอร์ ชนิด ขอบเขต และข้อความ พร้อมรวมพื้นที่และความยาว |
+| `draw_line` | วาดเส้นตรงสองมิติบนเลเยอร์ที่เลือก |
+| `draw_circle` | วาดวงกลมจากจุดศูนย์กลางและรัศมี |
+| `draw_text` | วาง TEXT บรรทัดเดียวตามตำแหน่งและความสูง |
+| `draw_polyline` | วาดโพลีไลน์เปิดหรือปิดจากชุดพิกัดสองมิติ |
+| `move_entities` | ย้ายวัตถุตาม handle และเวกเตอร์ |
+| `copy_entities_basepoint` | คัดลอกวัตถุจากจุดฐานไปยังจุดเป้าหมาย |
+| `scale_entities` | ย่อหรือขยายวัตถุรอบจุดฐาน |
+| `delete_entity_by_handle` | ลบวัตถุเฉพาะตัวตาม handle ฐานสิบหก |
+| `extract_plan_projection` | ดึงแนวฉายจากแปลนตามแนวตัดเพื่อเขียนรูปด้านหรือรูปตัด |
+
 ### Text, Annotations, Tables & Hatches (7)
+
 | Tool | Description |
 | :--- | :--- |
 | `edit_text_by_handle` | Previews (`dry_run=True`) or edits `AcDbText`/`AcDbMText` by handle with `expected_full_path` and `expected_text` guards. |
@@ -195,15 +302,40 @@ Check `status`, `succeeded`, `failed`, `results` and returned `handles` by mark.
 | `hatch_by_internal_point` | Creates a hatch by picking an internal point inside closed boundaries. |
 | `find_free_zones` | 24×16 grid density scanner using 2D empty-rectangle algorithms to locate clean whitespace ($\ge 35\%$). |
 
-### Blocks & Attributes (4)
+**ข้อความ คำอธิบาย ตาราง และลายวัสดุ (7)**
+
+| เครื่องมือ | หน้าที่ |
+| :--- | :--- |
+| `edit_text_by_handle` | ดูตัวอย่างหรือแก้ TEXT และ MTEXT ตาม handle โดยตรวจพาธและข้อความเดิม |
+| `draw_mtext` | วาง MTEXT กำหนดความกว้างและพื้นบังได้ |
+| `draw_mleader` | วางเส้นชี้พร้อมช่วงพักและข้อความ |
+| `draw_table` | สร้างตาราง AutoCAD พร้อมหัวตาราง แถว และความกว้างคอลัมน์ |
+| `draw_hatch_closed` | สร้าง Hatch ที่สัมพันธ์กับขอบปิดตาม handle |
+| `hatch_by_internal_point` | สร้าง Hatch ด้วยจุดภายในขอบปิด |
+| `find_free_zones` | สแกนกริด 24×16 เพื่อหาพื้นที่ว่างอย่างน้อย 35% |
+
+### Blocks & Attributes (5)
+
 | Tool | Description |
 | :--- | :--- |
 | `create_block_with_attributes` | Creates a reusable block definition with attribute definitions (`ATTDEF`). |
 | `inspect_block_reference` | Reads attributes, dynamic properties, and insertion metadata from a block reference handle. |
 | `insert_or_configure_block` | Inserts a block reference or updates its attributes and dynamic properties. |
 | `edit_block_in_place` | Updates block definition geometry/attributes safely without entering interactive `BEDIT`. |
+| `place_library_symbols` | List or place validated library symbols. |
+
+**บล็อกและแอตทริบิวต์ (5)**
+
+| เครื่องมือ | หน้าที่ |
+| :--- | :--- |
+| `create_block_with_attributes` | สร้างนิยามบล็อกพร้อม ATTDEF สำหรับใช้ซ้ำ |
+| `inspect_block_reference` | อ่านแอตทริบิวต์ คุณสมบัติไดนามิก และข้อมูลการวางตาม handle |
+| `insert_or_configure_block` | วางบล็อกหรือปรับแอตทริบิวต์และคุณสมบัติไดนามิก |
+| `edit_block_in_place` | แก้รูปทรงหรือแอตทริบิวต์ในนิยามบล็อกโดยไม่เข้า BEDIT |
+| `place_library_symbols` | แสดงรายการหรือวางสัญลักษณ์จากคลังที่ตรวจสอบแล้ว |
 
 ### Architectural Construction Symbols (7)
+
 | Tool | Description |
 | :--- | :--- |
 | `draw_level_datum` | Architectural level marker ($\nabla$ with half-shaded contrast, shelf, and dashed witness line). |
@@ -214,27 +346,53 @@ Check `status`, `succeeded`, `failed`, `results` and returned `handles` by mark.
 | `draw_interior_elevation_mark` | 4-way interior room elevation markers. |
 | `draw_enlarged_detail_callout` | Chamfered boundary callouts with shouldered leader landing lines. |
 
+**สัญลักษณ์สถาปัตยกรรม (7)**
+
+| เครื่องมือ | หน้าที่ |
+| :--- | :--- |
+| `draw_level_datum` | วางเครื่องหมายระดับครึ่งทึบพร้อมเส้นพักและเส้นประอ้างอิง |
+| `draw_aligned_dim` | ใส่มิติตามแนวพร้อมขีดเฉียง 45° |
+| `draw_dim_chain` | วางมิติหลายชั้น เริ่มที่ 10×S และเพิ่มชั้นละ 8×S |
+| `draw_grid_balloon` | วางแนวแกนเส้น CENTER พร้อมวงกลมเลขกริดนอกแนวมิติ |
+| `draw_section_mark` | วางลูกศรแนวตัดและวงอ้างอิงแผ่น |
+| `draw_interior_elevation_mark` | วางสัญลักษณ์รูปด้านภายในสี่ทิศ |
+| `draw_enlarged_detail_callout` | วางกรอบขยายตัดมุมพร้อมเส้นชี้และช่วงพัก |
+
 ### Headless DXF Inspection & QA (3 — No AutoCAD Required)
+
 | Tool | Description |
 | :--- | :--- |
 | `dxf_inspect` | Headlessly inspects a `.dxf` file (layers, layouts, `$INSUNITS`, entity counts, extents). |
 | `dxf_query_entities` | Headlessly queries ModelSpace `.dxf` entities with layer, type, `bbox`, and text filters plus area/length totals. |
 | `dxf_audit_quality` | Headlessly audits a `.dxf` file for duplicate hatches, zero-length lines, empty text, and layer-0 entities. |
 
----
+**ตรวจ DXF โดยไม่เปิด AutoCAD (3)**
+
+| เครื่องมือ | หน้าที่ |
+| :--- | :--- |
+| `dxf_inspect` | ตรวจเลเยอร์ Layout หน่วย จำนวนวัตถุ และขอบเขต |
+| `dxf_query_entities` | ค้นวัตถุใน Model Space ตามเลเยอร์ ชนิด ขอบเขต และข้อความ พร้อมรวมพื้นที่และความยาว |
+| `dxf_audit_quality` | ตรวจ Hatch ซ้ำ เส้นยาวศูนย์ ข้อความว่าง และวัตถุบนเลเยอร์ 0 |
 
 ## Companion Modules
 
 - **`agent_preflight_guard.py`**: Portable state tracking (`project_state.json` via `CADCOMPANION_STATE_FILE` or `cwd`), scale math verification (`2.5S`), margin stacking bands (`10S`, `+8S`), and dimension chain preflight checks.
 - **`context_pruner.py`**: Surgical domain skill routing by sheet prefix and prompt keywords (e.g., Bar/Kitchen, Wet Area, RCP, AV/KTV, Acoustic, Millwork) to minimize prompt bloat.
 
----
+**โมดูลเสริม**
+
+- `agent_preflight_guard.py` เก็บสถานะใน `project_state.json` ตามตำแหน่งที่ตั้งไว้หรือโฟลเดอร์ทำงาน ตรวจสเกล 2.5S ระยะขอบ 10S และ +8S รวมถึงแนวมิติก่อนเขียน
+- `context_pruner.py` เลือกคำแนะนำตามรหัสแผ่นและคำสำคัญ เช่น ครัว พื้นที่เปียก ฝ้า ระบบเสียง และงานบิลต์อิน
 
 ## Requirements & Quick Start
 
 - **OS**: Windows 10/11 with **AutoCAD** (2025/2026+ or compatible COM version) open.
 - **Python**: 3.10 – 3.12+
 - **Package Manager**: [`uv`](https://docs.astral.sh/uv/)
+
+**สิ่งที่ต้องเตรียม**
+
+ใช้ Windows 10/11, Python 3.10–3.12+ และ `uv` สำหรับ Live COM ให้เปิด AutoCAD 2025/2026 หรือรุ่นที่รองรับ COM ไว้ก่อน
 
 ### Run Directly
 
@@ -243,6 +401,8 @@ uv run --python 3.12 autocad_mcp_server.py
 # or via entry point:
 uv run cadcompanion
 ```
+
+**เรียกใช้โดยตรง** เลือกคำสั่งด้านบนเพียงวิธีเดียวเพื่อเริ่มเซิร์ฟเวอร์
 
 ### Alternative Antigravity / Claude Desktop configuration using uv
 
@@ -269,7 +429,7 @@ Add the following to your `mcp_config.json`:
 }
 ```
 
----
+**ตั้งค่า Antigravity หรือ Claude Desktop ผ่าน uv** เพิ่มรายการข้างต้นใน `mcp_config.json` และปรับพาธให้ตรงกับเครื่อง
 
 ## Recommended Safe Agent Workflow
 
@@ -279,7 +439,13 @@ Add the following to your `mcp_config.json`:
 4. **Visual & Geometry QA**: Run `audit_entities_and_hatches` and `capture_drawing_view` to verify clean geometry and zero duplicate hatches.
 5. **Save & Plot**: Call `save_drawing` (or `save_drawing_as`) **once** at the end, then export with `plot_active_layout_pdf`.
 
----
+**ขั้นตอนทำงานที่แนะนำ**
+
+1. อ่านพาธเต็มและ Layout ปัจจุบันด้วย `drawing_info` หรือ `get_drawing_context` ร่วมกับ `layout_list`
+2. ตรวจ `expected_full_path` เมื่อใช้ `switch_layout` ก่อนทำงานใน Paper Space
+3. ดูตัวอย่างด้วย `dry_run=True` ตรวจข้อความเดิมด้วย `expected_text` และระบุพาธก่อนแก้
+4. ตรวจรูปทรงและ Hatch ซ้ำด้วย `audit_entities_and_hatches` แล้วตรวจภาพจาก `capture_drawing_view`
+5. บันทึกครั้งเดียวด้วย `save_drawing` หรือ `save_drawing_as` แล้วพล็อตด้วย `plot_active_layout_pdf`
 
 ## Development & Testing
 
@@ -289,6 +455,8 @@ Run the mock-COM and preflight unit test suite (no live AutoCAD instance require
 uv run --with pytest pytest -v
 ```
 
+**พัฒนาและทดสอบ** คำสั่งข้างต้นทดสอบ COM จำลองและการตรวจเงื่อนไขก่อนทำงานได้โดยไม่ต้องเปิด AutoCAD
+
 ### Project Structure
 - `autocad_mcp_server.py` — Desktop AutoCAD/DXF MCP server
 - `cadcompanion_codex.py` — Restricted DXF MCP server and CLI
@@ -297,10 +465,19 @@ uv run --with pytest pytest -v
 - `context_pruner.py` — Sheet/keyword skill router
 - `tests/` — Unit tests (`test_preflight.py`, `test_server_guards.py`, `test_v12_features.py`)
 
----
+**โครงสร้างโครงการ**
+
+- `autocad_mcp_server.py` เซิร์ฟเวอร์ Desktop สำหรับ AutoCAD และ DXF
+- `cadcompanion_codex.py` เซิร์ฟเวอร์และคำสั่งอ่าน DXF แบบจำกัดสิทธิ์
+- `headless_dxf.py` อ่าน ค้นหา และตรวจ DXF ด้วย ezdxf
+- `agent_preflight_guard.py` ตรวจสเกล ระยะขอบ และสถานะงาน
+- `context_pruner.py` เลือกคำแนะนำตามแผ่นและคำสำคัญ
+- `tests/` ชุดทดสอบรายส่วน
 
 ## License
 MIT License. See [LICENSE](LICENSE).
+
+**สัญญาอนุญาต** ใช้สัญญาอนุญาต MIT อ่านรายละเอียดใน [LICENSE](LICENSE)
 
 ## Native symbol library (optional local setup)
 
@@ -316,6 +493,20 @@ For local automated checks on Windows with the project dependencies and pytest i
 
     python -m pytest -q
 
+**คลังสัญลักษณ์ AutoCAD สำหรับติดตั้งเพิ่มเติม**
+
+รุ่น 1.3 เพิ่มการตรวจการเชื่อมต่อ การทำงานเป็นชุด และการวางสัญลักษณ์ เครื่องมือ Python อื่นติดตั้งแยกได้ ชุดเผยแพร่ไม่รวมแบบ ไฟล์สำรอง หรือ DLL ที่คอมไพล์แล้ว
+
+- `CADCOMPANION_CORE_CONSOLE` ระบุพาธเต็มของ Core Console 2026 หากไม่กำหนด ระบบจะค้นใน PATH และตำแหน่งติดตั้งมาตรฐาน
+- `CADCOMPANION_SYMBOL_DIR` ระบุโฟลเดอร์เต็มที่เก็บ SectionSYM.dwg และ ElevationSYM.dwg ที่อนุมัติแล้ว ค่าเริ่มต้นสำหรับซอร์สคือโฟลเดอร์ Blocks ภายในเครื่อง ระบบตรวจ SHA-256 ก่อนใช้ ห้ามนำแบบโครงการมาแทน
+- `CADCOMPANION_NATIVE_DLL` ระบุพาธเต็มของ SymbolLibraryFourWay.dll ที่เชื่อถือได้สำหรับ AutoCAD 2026 ค่าเริ่มต้นสำหรับซอร์สอยู่ใน symbol_native สร้างด้วย `dotnet build native/SymbolLibraryFourWay.csproj -c Release` เพิ่ม `-p:AutoCadDir=...` หากติดตั้งต่างจากมาตรฐาน แล้วชี้พาธไปยัง DLL ที่สร้าง
+
+เรียก `place_library_symbols` โดยไม่ส่งตำแหน่งเพื่อดูรายการ ใช้ `dry_run` กับ DWG ที่บันทึกแล้วก่อนวาง เก็บผลข้างไฟล์เดิมโดยรักษาต้นฉบับ หากส่วนประกอบขาดให้คง HOLD ห้ามวาดแทน ตรวจแบบและผลพล็อตก่อนออกงาน การตรวจการเชื่อมต่อไม่ให้สิทธิ์เขียน ใช้คำสั่ง pytest ข้างต้นหลังติดตั้งส่วนประกอบสำหรับทดสอบ
+
 ## Update alert
 
 Ask the MCP client to run check_cadcompanion_update for a read-only version check against the public GitHub main branch. For a startup alert, set CADCOMPANION_UPDATE_ALERT=1 in the MCP server's environment. Startup checking is off by default; when enabled it checks in the background and logs only when a newer stable version is available. A network failure does not block startup. The check sends no drawing or account data, and never downloads or installs an update.
+
+**แจ้งเตือนรุ่นใหม่**
+
+เรียก `check_cadcompanion_update` เพื่อเทียบรุ่นกับสาขา main บน GitHub หากต้องการตรวจเบื้องหลังตอนเริ่มเซิร์ฟเวอร์ ให้ตั้ง `CADCOMPANION_UPDATE_ALERT=1` ค่าเริ่มต้นปิดอยู่ ระบบแจ้งเฉพาะเมื่อพบรุ่นเสถียรใหม่กว่า หากเครือข่ายขัดข้องยังเริ่มงานได้ การตรวจไม่ส่งข้อมูลบัญชีหรือแบบ และไม่ดาวน์โหลดหรือติดตั้งรุ่นใหม่
