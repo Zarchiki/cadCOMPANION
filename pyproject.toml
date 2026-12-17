@@ -42,10 +42,12 @@ dependencies = [
 
 [project.scripts]
 cadcompanion = "autocad_mcp_server:main"
+cadcompanion-codex = "cadcompanion_codex:main"
 
 [tool.hatch.build.targets.wheel]
 only-include = [
     "autocad_mcp_server.py",
+    "cadcompanion_codex.py",
     "agent_preflight_guard.py",
     "context_pruner.py",
     "headless_dxf.py",

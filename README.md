@@ -1,6 +1,67 @@
 # cadCOMPANION
 
-**AutoCAD Model Context Protocol (MCP) Server** (`FastMCP`, stdio transport, **53 tools**) for drafting with Google Antigravity, Claude Desktop, and Gemini/MCP clients on Windows.
+**1.3.0 Stable** · Windows MCP servers for Antigravity and Codex over stdio.
+
+### Connect either client
+
+Install the tagged source in a Windows Python environment. Reinstall if you already have an earlier 1.3.0 checkout. A version-only update check cannot detect a new build with the same version.
+
+```powershell
+git clone --branch v1.3.0 https://github.com/Zarchiki/cadCOMPANION.git
+cd cadCOMPANION
+python -m pip install .
+Get-Command cadcompanion, cadcompanion-codex
+```
+
+If an existing environment still points to an older build, run `python -m pip install --force-reinstall --no-deps .` after installing dependencies.
+Use the absolute executable paths reported by Get-Command in the following examples.
+Replace the sample review folder with a dedicated local folder of disposable DXF copies.
+
+**Antigravity** — merge this entry into `mcp_config.json` for the desktop server (56 tools).
+Only enable desktop access in an authorized environment. Start with tool discovery.
+For a live session check, use `connection_status` with the expected disposable drawing path.
+
+```json
+{
+  "mcpServers": {
+    "cadcompanion": {
+      "command": "D:/venv/Scripts/cadcompanion.exe",
+      "args": [],
+      "env": { "PYTHONUTF8": "1" }
+    }
+  }
+}
+```
+
+**Codex** — add the restricted server to `config.toml`.
+
+```toml
+[mcp_servers.cadcompanion]
+command = "D:/venv/Scripts/cadcompanion-codex.exe"
+args = ["stdio"]
+
+[mcp_servers.cadcompanion.env]
+CADCOMPANION_DXF_ROOT = "D:/review-copies"
+PYTHONUTF8 = "1"
+```
+
+Restart the client. Only `cad_read_dxf` should appear on this connection.
+Try `{"action":"inspect","path":"plan.dxf"}` with an existing copy.
+The server also supports `query` and `audit`. Keep the folder isolated from concurrent writers.
+The client supplies a relative path. Missing configuration, redirected files and changed inputs
+stop the read. Check the returned SHA-256 and `result.passed` for an audit.
+This channel does not start AutoCAD, modify DWGs, plot, or grant release authority.
+Both clients can use this read-only server by specifying the same executable, arguments and environment.
+
+For a direct PowerShell check:
+
+```powershell
+$env:CADCOMPANION_DXF_ROOT = "D:/review-copies"
+cadcompanion-codex status
+cadcompanion-codex inspect plan.dxf
+cadcompanion-codex query plan.dxf --layer A-DIM --entity-type DIMENSION
+cadcompanion-codex audit plan.dxf
+```
 
 ---
 
@@ -51,7 +112,7 @@ Bound batches allow creation, hatching, annotation and layer setup only. They pr
 
 Check `status`, `succeeded`, `failed`, `results` and returned `handles` by mark. A failed operation may have created geometry before the error. Inspect the target and reconcile existing objects before any retry. Save and plot separately when authorized. Reopen to measure the actual drawing.
 
-## Complete MCP Tool Reference (53 Tools)
+## Desktop MCP tool reference
 
 ### Session, Inspection & File Operations (10)
 | Tool | Description |
@@ -157,7 +218,7 @@ uv run --python 3.12 autocad_mcp_server.py
 uv run cadcompanion
 ```
 
-### Antigravity / Claude Desktop Configuration
+### Alternative Antigravity / Claude Desktop configuration using uv
 
 Add the following to your `mcp_config.json`:
 
@@ -203,7 +264,8 @@ uv run --with pytest pytest -v
 ```
 
 ### Project Structure
-- `autocad_mcp_server.py` — FastMCP server and 53 AutoCAD/DXF MCP tools
+- `autocad_mcp_server.py` — Desktop AutoCAD/DXF MCP server
+- `cadcompanion_codex.py` — Restricted DXF MCP server and CLI
 - `headless_dxf.py` — Zero-AutoCAD DXF inspection, spatial query, and QA engine (`ezdxf`)
 - `agent_preflight_guard.py` — Scale math, margin bands, and portable state guard
 - `context_pruner.py` — Sheet/keyword skill router
