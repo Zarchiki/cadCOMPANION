@@ -1,32 +1,36 @@
 # cadCOMPANION
 
-**1.3.0 Stable** · Windows MCP servers for Antigravity and Codex over stdio. [Build and run the experimental .NET queue](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md)
+> **Using Codex for native DWG editing? Use [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
+>
+> **ถ้าใช้ Codex แก้ไฟล์ DWG ใน AutoCAD ให้ใช้ [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet)** เพราะ `main` ต่อ Live COM ตรงจาก sandbox ของ Codex ไม่ได้ ส่วนการอ่าน DXF ออฟไลน์ยังใช้ได้
 
-**รุ่นเสถียร 1.3.0** · เชื่อม Antigravity และ Codex บน Windows ผ่าน MCP แบบ stdio อ่านภาษาไทยต่อจากอังกฤษได้ทุกหัวข้อ หรือเปิด [คู่มือภาษาไทยล้วน](README.th.md) และ [วิธีติดตั้งคิว .NET รุ่นทดลอง](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md)
+**1.3.0 Stable** · Windows MCP servers for Antigravity and Codex over stdio. [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
+
+**รุ่นเสถียร 1.3.0** · เชื่อม Antigravity และ Codex บน Windows ผ่าน MCP แบบ stdio อ่านภาษาไทยต่อจากอังกฤษได้ทุกหัวข้อ หรือเปิด [คู่มือภาษาไทยล้วน](README.th.md) และ [คู่มือ cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
 
 ## Choose a connection
 
 | Route | When to use it | If unavailable |
 |---|---|---|
-| Desktop MCP / Live COM | An authorized interactive Windows desktop can see the running AutoCAD instance. Use `connection_status` with a known working copy before using drawing tools. | If COM is invisible, try the [.NET queue](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md) for supported calibration jobs only. A busy application should finish its current command first. |
-| .NET Queue R02 (development) | An operator can NETLOAD the local plug-in inside AutoCAD 2026. Codex and Waew submit bounded line/circle tests on a blank copy. | If loading is blocked, use an already authorized desktop MCP connection. If PDF plotting fails, preserve and inspect the saved DWG first. |
+| Desktop MCP / Live COM | An authorized interactive Windows desktop can see the running AutoCAD instance. Use `connection_status` with a known working copy before using drawing tools. | If COM is invisible, see [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) for supported operations. A busy application should finish its current command first. |
+| [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) | For sandboxed Codex sessions that cannot reach Live COM. Load the plug-in in AutoCAD to add a closed polyline to a new DWG revision; no drawing preregistration. | AutoCAD must be open and the plug-in loaded. Runtime DWG write and plotting are not verified in this branch. |
 | Read-only DXF | Both native routes are unavailable, or inspection alone is sufficient. | Use an authorized DXF export. DWG writes and native plotting remain on hold. |
 
-Before switching, check the queue, receipts, handles and existing files. Do not submit a second write for the same work. Do not change security settings to force a connection. The .NET queue source is on the separate development branch. The stable tag below does not include it.
+Before switching, check the queue, receipts, handles and existing files. Do not submit a second write for the same work. Do not change security settings to force a connection. The .NET source lives on the separate `dotnet` branch and is not included in the stable tag.
 
-**Pilot status.** R01 wrote and reopened a DWG but plotting returned `eNoMatchingMedia`. The local R02 pilot produced two native AutoCAD 2026 PDFs. Both were checked for landscape A3 and 1:50 scale. Repeat calibration on the target workstation before relying on the build.
+The .NET branch is source-only; its native DWG write and PDF plotting are not yet verified.
 
 ## เลือกวิธีเชื่อมต่อ AutoCAD
 
 | ช่องทาง | เหมาะกับงาน | เมื่อเชื่อมต่อไม่ได้ |
 |---|---|---|
-| [Live COM ผ่าน Desktop MCP](README.th.md#live-com) | อ่าน แก้ไข และพล็อต DWG สำเนาที่ได้รับอนุญาตบน Desktop ที่เชื่อม AutoCAD ได้ | ตรวจ `connection_status` กับสำเนาที่กำหนด รอคำสั่งเดิมจบ หากมองไม่เห็น COM ใช้ .NET Queue สำหรับงานทดลองที่รองรับ |
-| [.NET Queue R02](README.th.md#dotnet-queue) | โหลด DLL ครั้งเดียวต่อรอบ AutoCAD 2026 ให้ Codex และแววส่งคิวทดสอบเส้นและวงกลมบนสำเนาเปล่า | ถ้า NETLOAD ถูกบล็อก ให้ใช้ Live COM ที่ได้รับอนุญาต ถ้าพล็อตไม่สำเร็จให้เก็บ DWG ไว้ตรวจสอบก่อน |
+| [Live COM ผ่าน Desktop MCP](README.th.md#live-com) | อ่าน แก้ไข และพล็อต DWG สำเนาที่ได้รับอนุญาตบน Desktop ที่เชื่อม AutoCAD ได้ | ตรวจ `connection_status` กับสำเนาที่กำหนด รอคำสั่งเดิมจบ หากมองไม่เห็น COM ดู cadCompanion .NET สำหรับงานที่รองรับ |
+| [cadCompanion .NET](README.th.md#dotnet-queue) | สำหรับ Codex ที่อยู่ใน sandbox และต่อ Live COM ไม่ได้ ส่งงานเพิ่มเส้นปิดแล้วเซฟเป็น DWG revision ใหม่โดยไม่ต้องลงทะเบียนไฟล์ | ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน รุ่นนี้บิลด์ผ่านแล้วแต่ยังไม่ได้ยืนยันการเขียน DWG จริงหรือพล็อต |
 | [DXF ออฟไลน์](README.th.md#offline-dxf) | อ่าน ค้นหา และตรวจสำเนา DXF เมื่อทั้งสองช่องทางใช้ไม่ได้ | งานเขียน DWG และพล็อตจริงยังต้องรอช่องทาง Native |
 
-ก่อนเปลี่ยนช่องทาง ให้ตรวจคิว ใบรับงาน handle และไฟล์ที่สร้างไว้ ห้ามส่งงานเขียนเดิมซ้ำหรือปรับลดความปลอดภัยเพื่อเชื่อมต่อ โค้ดคิว .NET อยู่ในสาขาทดลอง `feature/cadcompanion-dotnet-queue` แยกจากแท็กเสถียร `v1.3.0`
+ก่อนเปลี่ยนช่องทาง ให้ตรวจคิว ใบรับงาน handle และไฟล์ที่สร้างไว้ ห้ามส่งงานเขียนเดิมซ้ำหรือปรับลดความปลอดภัยเพื่อเชื่อมต่อ โค้ด cadCompanion .NET อยู่บนสาขา `dotnet` แยกจากแท็กเสถียร `v1.3.0`
 
-**สถานะทดลอง** R01 เขียนและเปิด DWG กลับได้ แต่พล็อตติด `eNoMatchingMedia` ส่วน R02 พล็อต PDF จาก AutoCAD 2026 ได้สองรอบบนเครื่องทดลอง ตรวจขนาด A3 แนวนอนและมาตราส่วน 1:50 แล้ว ต้องทดสอบซ้ำบนเครื่องที่จะใช้จริง ผลนี้ครอบคลุมเฉพาะแบบทดสอบ
+สาขา .NET มีซอร์สให้บิลด์ แต่ยังไม่ได้ยืนยันการเขียน DWG จริงหรือการพล็อต PDF ในสาขานี้
 
 ## Connect either client · การเชื่อมต่อไคลเอนต์
 

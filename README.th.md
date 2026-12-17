@@ -1,6 +1,10 @@
 # cadCOMPANION คู่มือภาษาไทย
 
-[English](README.md) · [วิธี build ตัวเสริม .NET](https://github.com/Zarchiki/cadCOMPANION/blob/feature/cadcompanion-dotnet-queue/dotnet-queue/README.md)
+> **Using Codex for native DWG editing? Use [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
+>
+> **ถ้าใช้ Codex แก้ไฟล์ DWG ใน AutoCAD ให้ใช้ [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet)** เพราะ `main` ต่อ Live COM ตรงจาก sandbox ของ Codex ไม่ได้ ส่วนการอ่าน DXF ออฟไลน์ยังใช้ได้
+
+[English](README.md) · [วิธี build ตัวเสริม .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
 
 ## เลือกวิธีเชื่อมต่อ
 
@@ -36,57 +40,15 @@
 2. ให้ผู้ช่วยเรียก `connection_status` ด้วย `mode="quick"` และ `expected_full_path` เป็นพาธเต็มของสำเนา ตรวจว่าได้ `READY_TO_INSPECT` และ `target_verified=true` ผลนี้ยืนยันเป้าหมายสำหรับอ่านเท่านั้น
 3. เมื่อได้รับอนุญาตให้เขียน ให้ตรวจผลทีละขั้น บันทึกเป็นไฟล์ใหม่ เปิดกลับ และตรวจ PDF จาก Layout จริง
 
-หากได้ `COM_NOT_VISIBLE_FROM_THIS_DESKTOP` แม้เห็น acad.exe อยู่ ให้ตรวจบริบท Desktop ของตัวเชื่อม หรือเปลี่ยนไปวิธี 2 สำหรับงานทดลอง หากได้ `DRAWING_MISMATCH` ให้หยุดและตรวจไฟล์ก่อน อย่าส่งงานไปช่องทางอื่นเพื่อข้ามการตรวจเป้าหมาย
+หากได้ `COM_NOT_VISIBLE_FROM_THIS_DESKTOP` แม้เห็น acad.exe อยู่ ให้ตรวจบริบท Desktop ของตัวเชื่อม หรือเปลี่ยนไปวิธี 2 สำหรับงานที่รองรับ หากได้ `DRAWING_MISMATCH` ให้หยุดและตรวจไฟล์ก่อน อย่าส่งงานไปช่องทางอื่นเพื่อข้ามการตรวจเป้าหมาย
 
 <a id="dotnet-queue"></a>
 
-## วิธี 2 ใช้ .NET Queue ใน AutoCAD 2026
+## วิธี 2 ใช้ cadCompanion .NET
 
-**สถานะทดลอง** R01 เขียนและเปิด DWG กลับได้ แต่พล็อตติด `eNoMatchingMedia` ส่วน R02 พล็อต PDF จาก AutoCAD 2026 ได้สองรอบบนเครื่องทดลอง ตรวจขนาด A3 แนวนอนและมาตราส่วน 1:50 แล้ว ต้องทดสอบซ้ำบนเครื่องที่จะใช้จริง ผลนี้ครอบคลุมเฉพาะแบบทดสอบ คิว .NET อยู่ในสาขาทดลองแยกจาก `v1.3.0`
+เหมาะกับ Codex ที่รันใน sandbox และต่อ Live COM โดยตรงไม่ได้ ให้ปลั๊กอินทำงานภายใน AutoCAD 2026 และรับงานผ่านคิวไฟล์ในเครื่อง ไม่ต้องลงทะเบียน DWG ล่วงหน้า งานที่รองรับในตอนนี้คือเพิ่มเส้นปิดและเซฟเป็น revision ใหม่ ไม่ทับต้นฉบับ ซอร์สบิลด์ผ่านแล้ว แต่ยังไม่ได้ยืนยันการเขียน DWG จริงหรือพล็อตในสาขานี้
 
-เตรียม Windows x64, PowerShell 7, .NET SDK พร้อมชุดอ้างอิงและ Runtime .NET 8, Python 3.11 ขึ้นไป และ pypdfium2 สำหรับตรวจ PDF ใช้ไดรฟ์ภายในเครื่องและโฟลเดอร์ที่อนุญาตเฉพาะผู้ร่วมงานที่เชื่อถือได้ ชื่อเจ้าของงานเป็นป้ายติดตาม ไม่ใช่การยืนยันตัวตน
-
-เตรียม **สำเนาเปล่า** ที่เป็น Model Space หน่วยมิลลิเมตร INSUNITS=4 ไม่มีวัตถุใน Model ไม่มี Xref ใช้ระบบ CTB และมี BasedOnTrueScale.ctb ที่อนุมัติแล้วตรงกับไฟล์ที่ AutoCAD ใช้ ห้ามใช้ Master หรือแบบลูกค้า ตัวอย่างนี้ต้องแทนพาธให้ตรงกับเครื่องก่อนรัน
-
-```powershell
-git clone --branch feature/cadcompanion-dotnet-queue https://github.com/Zarchiki/cadCOMPANION.git
-cd cadCOMPANION/dotnet-queue
-$env:CC_QUEUE_ROOT = 'D:\CAD-Review\Queue01'
-.\Build.ps1 -BlankCopy 'D:\CAD-Review\BlankCopy.dwg' -QueueRoot $env:CC_QUEUE_ROOT -PlotStyle 'D:\CAD-Review\BasedOnTrueScale.ctb' -AutoCadDir 'D:\Autodesk\AutoCAD 2026'
-```
-
-โฟลเดอร์คิวต้องเป็นพาธใหม่ภายนอก repository สคริปต์จะสร้างสำเนาทดลอง บันทึก hash ทดสอบคิว และแสดงพาธ DLL ของเครื่องนั้น เก็บโฟลเดอร์ build-local ไว้ในเครื่อง
-
-1. ใช้ AutoCAD รอบทดลองที่ไม่มีแบบลูกค้าเปิดอยู่ เปิด `CC_QUEUE_TEST.dwg` ในโฟลเดอร์คิว คงแท็บ Model ไว้โดยไม่แก้ไข
-2. พิมพ์ `NETLOAD` เลือก DLL ที่ build ได้ตามข้อกำหนดความปลอดภัยเดิม โหลดครั้งเดียวต่อโปรเซส AutoCAD หลังปิดโปรแกรมต้องโหลดใหม่
-3. พิมพ์ `CCQ2STATUS` เพื่อตรวจสถานะ ใช้ `CCQ2STOP` หยุดรับคิว และ `CCQ2START` เริ่มใหม่ ห้ามโหลดหลายรุ่นพร้อมกัน
-4. ให้ Codex และแววตั้ง `CC_QUEUE_ROOT` ตรงกันในแต่ละ shell แล้วเรียกคำสั่งจากโฟลเดอร์ dotnet-queue คิวจะทำงานเมื่อ AutoCAD ว่างและแท็บทดลองพร้อม
-
-```powershell
-$env:CC_QUEUE_ROOT = 'D:\CAD-Review\Queue01'
-python Client.py status
-python Client.py inspect --owner Waew --key probe01
-python Client.py write --owner Codex --key line01 --lines '[[0,0,5000,0]]'
-python Client.py write_plot --owner Codex --key cal01 --lines '[[0,0,10000,0],[0,0,0,6000]]' --circles '[[5000,3000,1000]]'
-python Client.py verify --id <แทนด้วยรหัสงานที่ได้>
-```
-
-แต่ละงานเริ่มจากสำเนาเปล่า รับเส้น [x1,y1,x2,y2] และวงกลม [cx,cy,r] รวมสูงสุด 200 วัตถุในช่วง 0–10000 × 0–6000 มม. พล็อตทดสอบ A3 แนวนอน 1:50 ผ่าน DWG To PDF.pc3 โดยเปิดสำเนาผลลัพธ์อ่านอย่างเดียวชั่วคราว รุ่นนี้ยังไม่รองรับการแก้แบบโครงการทั่วไป
-
-### ตรวจผลและกู้คืนเมื่อเกิดปัญหา
-
-| สถานะ | สิ่งที่ทำต่อ |
-|---|---|
-| NO_HEARTBEAT หรือ STALE_OR_BUSY | ตรวจว่าโหลด DLL ถูกตัวและ AutoCAD ว่าง ตรวจ host.json กับประวัติ F2 |
-| WAIT_TEST_TAB | เปิดแท็บสำเนาที่ลงทะเบียนไว้ |
-| HOLD_DIRTY_COPY | หยุดตรวจว่ามีใครแก้แบบอยู่ ห้ามทับต้นฉบับ |
-| NO_OP | งานเดิมมีอยู่แล้ว ใช้รหัสเดิมตรวจผล |
-| HOLD_PLOT | ตรวจ DWG ใน jobs และสาเหตุใน receipts ก่อนพล็อตซ้ำ |
-| EXECUTED_REVIEW_REQUIRED | ใช้ verify ตรวจ hash ผลเปิดกลับและ PDF แล้วตรวจภาพจริงด้วยตา |
-
-หาก DWG บันทึกแล้วแต่ PDF ไม่ผ่าน ให้ตรวจเครื่องพล็อต ขนาดกระดาษ และ CTB หากต้องการพล็อตซ้ำเฉพาะงานล่าสุดที่เปิดกลับผ่านของเจ้าของคนเดียวกันในโปรเซสนี้ ใช้ `python Client.py replot_calibration --owner Codex --key plot02` แล้วตรวจรหัสงานต้นทาง ห้ามใช้เมื่อไม่แน่ใจว่างานล่าสุดตรงกับที่ต้องการ หลังปิด AutoCAD ข้อมูลอ้างอิงงานล่าสุดในหน่วยความจำจะหายไป
-
-หากงานค้างใน claimed แต่ไม่มีใบรับ ให้ตรวจไฟล์ก่อน อย่าลบ .once หรือสั่งเขียนซ้ำ ตรวจ PDF ว่ามีเนื้อหา ขนาด A3 และระยะพิมพ์ถูกต้อง เช่น 10,000 มม. ที่ 1:50 ต้องวัดได้ 200 มม. สำหรับการทดลองเท่านั้น ห้ามใช้ผลนี้อนุมัติก่อสร้าง
+เปิด [คู่มือ cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) เพื่อดูวิธีบิลด์ โหลดปลั๊กอิน และส่งงาน AutoCAD ต้องเปิดอยู่ก่อน ไม่ต้องลดข้อกำหนดความปลอดภัยเพื่อเชื่อมต่อ
 
 <a id="offline-dxf"></a>
 
