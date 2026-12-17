@@ -91,7 +91,11 @@ def observe(expected, get_active=win32com.client.GetActiveObject):
                 return report("COM_DISCONNECTED", probes=attempted)
             return report("COM_UNAVAILABLE", probes=attempted)
         version=str(acad.Version)
-        if int(acad.Documents.Count)==0:
+        try:
+            doc_count=int(acad.Documents.Count)
+        except AttributeError:
+            return report("AUTOCAD_BUSY",autocad_version=version,detail="Documents.Count AttributeError (Start tab or COM call rejected)")
+        if doc_count==0:
             return report("NO_ACTIVE_DRAWING",autocad_version=version)
         doc=acad.ActiveDocument
         p=str(doc.FullName or "")

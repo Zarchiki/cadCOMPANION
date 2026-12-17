@@ -52,6 +52,7 @@ only-include = [
     "context_pruner.py",
     "headless_dxf.py",
     "connection_worker.py",
+    "shared_http_server.py",
     "library_symbols.py",
     "cadcompanion_updates.py",
 ]

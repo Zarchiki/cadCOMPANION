@@ -458,12 +458,34 @@ uv run --with pytest pytest -v
 **พัฒนาและทดสอบ** คำสั่งข้างต้นทดสอบ COM จำลองและการตรวจเงื่อนไขก่อนทำงานได้โดยไม่ต้องเปิด AutoCAD
 
 ### Project Structure
-- `autocad_mcp_server.py` — Desktop AutoCAD/DXF MCP server
+- `autocad_mcp_server.py` — Desktop AutoCAD/DXF MCP server (`stdio` default + `--transport shared-http`)
+- `connection_worker.py` — Dedicated STA COM connection probe with desktop-context diagnostics
+- `shared_http_server.py` — Loopback Streamable HTTP server (Stages 1–5, single-writer lease, SHA-256 & PDF readback guards)
 - `cadcompanion_codex.py` — Restricted DXF MCP server and CLI
 - `headless_dxf.py` — Zero-AutoCAD DXF inspection, spatial query, and QA engine (`ezdxf`)
 - `agent_preflight_guard.py` — Scale math, margin bands, and portable state guard
 - `context_pruner.py` — Sheet/keyword skill router
-- `tests/` — Unit tests (`test_preflight.py`, `test_server_guards.py`, `test_v12_features.py`)
+- `tests/` — Unit tests (`test_preflight.py`, `test_server_guards.py`, `test_v12_features.py`, `test_shared_http_stage12.py`, `test_shared_http_stages345.py`)
+
+## Shared Interactive-Desktop HTTP MCP Server (Stages 1–5) · เซิร์ฟเวอร์ Shared HTTP MCP บน Interactive Desktop
+
+When a sandboxed or non-interactive client (such as Codex) cannot see AutoCAD's Running Object Table directly, `autocad_mcp_server.py` can run on the interactive Windows desktop as a **Shared Loopback HTTP MCP Server** (`127.0.0.1` only, Bearer token auth, JSONL audit log, all COM calls serialized on a single STA thread). The default `stdio` transport remains unchanged.
+
+- **Default Read-Only (`--max-stage 2`)**: Exposes only `connection_status` and `drawing_info`.
+- **Opt-in Guarded Disposable Stages (`--max-stage 3|4|5 --allowed-output-dir <dir>`)**:
+  - **Stage 3**: Single-writer lease (`acquire_write_lease`, `release_write_lease`, `lease_status`) and `save_drawing_as_registered` (saves new `.dwg` copies inside `<dir>`, rejects `Master`/`Approved`/`Final`/`Release` paths, verifies `INSUNITS` and SHA-256).
+  - **Stage 4**: `draw_guarded_batch` (verifies lease + SHA-256, supports `dry_run`, exposes declarative primitives `ensure_layer`, `draw_line`, `draw_polyline`, `draw_circle`, `draw_text`; never exposes `send_command_safe` over HTTP).
+  - **Stage 5**: `plot_pdf_with_readback` (plots to `.pdf` and runs independent `pypdf`/`pypdfium2` non-blank pixel verification).
+
+**สำหรับเครื่องลูกที่ถูกจำกัดสิทธิ์ (เช่น Codex)** สามารถเปิด `autocad_mcp_server.py` บน Interactive Desktop เป็น Shared HTTP MCP (`127.0.0.1` + Bearer Token + JSONL Audit Log + Single STA COM Thread) โดยค่าเริ่มต้น `--max-stage 2` เป็น Read-Only และต้องระบุ `--max-stage 3..5` พร้อม `--allowed-output-dir` สำหรับงานเขียน/พล็อตบนสำเนาชั่วคราวเท่านั้น
+
+```powershell
+# Read-only (default Stage 2)
+uv run --python 3.12 autocad_mcp_server.py --transport shared-http --port 8765
+
+# Full guarded disposable Stages 1-5
+uv run --python 3.12 autocad_mcp_server.py --transport shared-http --max-stage 5 --port 8765 --allowed-output-dir <DISPOSABLE_DIR>
+```
 
 **โครงสร้างโครงการ**
 

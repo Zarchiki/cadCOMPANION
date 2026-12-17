@@ -4000,6 +4000,16 @@ def check_cadcompanion_update() -> Dict[str, Any]:
 
 
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--transport", choices=("stdio", "shared-ro-http", "shared-http"), default="stdio")
+    args, remaining = parser.parse_known_args()
+    if args.transport in ("shared-ro-http", "shared-http"):
+        from shared_http_server import run_shared_http_server
+
+        run_shared_http_server(remaining)
+        return
     from cadcompanion_updates import start_optional_alert
     start_optional_alert(logger)
     logger.info("Starting AutoCAD MCP Server (stdio) for Google Antigravity...")
