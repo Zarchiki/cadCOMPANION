@@ -510,3 +510,7 @@ Ask the MCP client to run check_cadcompanion_update for a read-only version chec
 **แจ้งเตือนรุ่นใหม่**
 
 เรียก `check_cadcompanion_update` เพื่อเทียบรุ่นกับสาขา main บน GitHub หากต้องการตรวจเบื้องหลังตอนเริ่มเซิร์ฟเวอร์ ให้ตั้ง `CADCOMPANION_UPDATE_ALERT=1` ค่าเริ่มต้นปิดอยู่ ระบบแจ้งเฉพาะเมื่อพบรุ่นเสถียรใหม่กว่า หากเครือข่ายขัดข้องยังเริ่มงานได้ การตรวจไม่ส่งข้อมูลบัญชีหรือแบบ และไม่ดาวน์โหลดหรือติดตั้งรุ่นใหม่
+
+## Revision R03 for sandboxed Codex
+
+For Codex sessions that cannot access Live COM from their sandbox, see the [Revision R03 .NET workflow](dotnet-revision-r03/README.md). It is a side-by-side candidate with no preregistered input DWG and Save As to a new revision.
