@@ -31,4 +31,23 @@ Use one operation per inspect request. For example, use `[{"op":"list_layers","p
 
 ## DEV validation
 
-AutoCAD 2026 GUI on a disposable millimetre drawing returned one AcDbCircle in Model (handle 80, bounds 453/323/487/357, area 907.9203) and zero matching circles in Layout1. Layer 0 was current, on and plottable. All three inspections returned write_performed=false. SHA-256 and file count stayed unchanged. The GUI exited with code 0. Per-viewport freezing and text filters have synthetic coverage only. No production deployment.
+AutoCAD 2026 GUI on a disposable millimetre drawing returned one AcDbCircle in Model (handle 80, bounds 453/323/487/357, area 907.9203) and zero matching circles in Layout1. Layer 0 was current, on and plottable. All three inspections returned write_performed=false. SHA-256 and file count stayed unchanged. The GUI exited with code 0. Text filters have synthetic coverage only. No production deployment.
+
+## Layer edits and per-viewport visibility
+
+Run `pwsh -NoProfile -File Test-LayerEdit.ps1 -BuildDir $dir` for synthetic policy and Shell Client checks. The matching DEV host accepts the following JSON with plan and edit. Use an existing exact layer name or include add_layer. Obtain the layout and viewport handle from a fresh inspection of the same saved source. The handle below is only an example.
+
+~~~json
+[
+  {"op":"layer_update","layer":"A-WALL","color":3,"locked":true,"linetype":"Continuous","plottable":false,"lineweight":25},
+  {"op":"viewport_layer","layout":"Layout1","viewport_handle":"89","layer":"A-WALL","action":"freeze"}
+]
+~~~
+
+Use thaw to remove a single viewport freeze. Global on and frozen are independent. Colors are ACI 1–255. Lineweights use AutoCAD's supported hundredths of a millimetre or -3 for default. Linetypes must already exist. Unspecified properties remain unchanged. The writer processes layout operations first, then model operations, then these layer edits in input order. Writes reject wildcard targets, dependent Xref layers, hiding the current layer and viewport/layout mismatches. The writer verifies final layer properties and the complete frozen-layer set of each targeted viewport after reopening the staged DWG. See verified_layer_changes in the receipt.
+
+### Native fixture
+
+LayerSample.cs is a separate test command excluded from the writer build. Compile it as LayerSample.dll using just the compiler and reference flags from build.rsp. Use only in an isolated test window with disposable shell.dwg and hash-pinned return.dwg beside the helper. Run CCDEVLAYERFIXTURE to generate vp-fixture.dwg and fixture.json, then load the DEV writer alone and run Test-NativeLayers.ps1 with -BuildDir and -Fixture pointing to that generated drawing in the same session. Use a fresh test directory each time.
+
+The AutoCAD 2026 GUI run verified two saved revisions, four independent layer inspections, and two rejected requests. Freezing and thawing one viewport left the other unchanged. Wrong layout and current-layer freeze returned HOLD. The original fixture hash stayed unchanged. Both GUI processes exited with code 0. Wildcard batch edits, viewport reset and arbitrary layer creation through layer_update are outside this test.

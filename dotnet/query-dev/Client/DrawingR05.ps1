@@ -98,7 +98,7 @@ if($Edits){
  if(-not $body.TrimStart().StartsWith('[')){throw 'EDITS_JSON_ARRAY_REQUIRED'}
  $batch=@(ConvertFrom-Json -InputObject $body)
  if($batch.Count -lt 1 -or $batch.Count -gt 100){throw 'INVALID_BATCH_COUNT'}
- $allowed=@('line','circle','arc','polyline','text','add_layer','hatch_closed','mleader','main_dim','move','copy','rotate','scale','mirror','erase','set_layer','layout_clone','layout_rename','viewport_scale','dim_aligned','dim_chain','block_define','block_insert','block_read','query_entities','list_layers','block_update_attributes')
+ $allowed=@('line','circle','arc','polyline','text','add_layer','layer_update','viewport_layer','hatch_closed','mleader','main_dim','move','copy','rotate','scale','mirror','erase','set_layer','layout_clone','layout_rename','viewport_scale','dim_aligned','dim_chain','block_define','block_insert','block_read','query_entities','list_layers','block_update_attributes')
  foreach($op in $batch){if($op.op -cnotin $allowed){throw "UNSUPPORTED_OPERATION:$($op.op)"}}
 }
 $xrefMap=$null

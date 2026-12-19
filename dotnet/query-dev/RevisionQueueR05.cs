@@ -361,10 +361,12 @@ public sealed partial class RevisionQueueR06B : IExtensionApplication {
         var deps=ParityXrefs.Verify(db,sourceDir,outputDir,stage,depsPin);
         var tmp=Path.Combine(outputDir,".cadcompanion-"+Guid.NewGuid().ToString("N")+".dwg");
         Need(ops.All(o=>o.GetProperty("op").GetString() is not ("block_read" or "query_entities" or "list_layers")),"USE_READ_ONLY_INSPECTION_FOR_BLOCK_READ");
-        // Layout changes execute first, in the order given, then one model-space transaction.
+        // Layout, model and then layer properties. Each phase preserves input order.
+        var layerOps=ops.Where(o=>LayerEdit.Supports(o.GetProperty("op").GetString())).Select(o=>new LayerEdit(o)).ToArray();
         foreach(var op2 in ops.Where(x=>ParityLayouts.IsLayout(x.GetProperty("op").GetString()??"")))ParityLayouts.Apply(db,op2);
-        var modelOps=ops.Where(x=>!ParityLayouts.IsLayout(x.GetProperty("op").GetString()??"")).ToArray();
+        var modelOps=ops.Where(x=>!LayerEdit.Supports(x.GetProperty("op").GetString()) && !ParityLayouts.IsLayout(x.GetProperty("op").GetString()??"")).ToArray();
         ApplyBatch(db,modelOps,out int delta,out string[] created,out var stamps,out var erased,out var createdLayers,out var definitions,out var inspections);
+        var layerChanges=LayerChanges.Apply(db,layerOps);
         string layoutStamp;
         using(var t=db.TransactionManager.StartOpenCloseTransaction()){layouts=Layouts(db,t);layoutStamp=JsonSerializer.Serialize(ParityLayouts.Inspect(db,t));}
 #if ISOLATED && !GUI_TEST
@@ -389,6 +391,7 @@ public sealed partial class RevisionQueueR06B : IExtensionApplication {
           Need(erased.All(h=>!remaining.ContainsKey(h)),"ERASE_READBACK");
           var lt=(LayerTable)t.GetObject(check.LayerTableId,OpenMode.ForRead);
           Need(createdLayers.All(lt.Has),"LAYER_READBACK");
+          layerChanges.Verify(check,t);
           foreach(var kv in definitions)Need(R04NativeParity.StampDefinition(check,t,kv.Key)==kv.Value,"BLOCK_DEFINITION_READBACK:"+kv.Key);
         }
 #if ISOLATED && !GUI_TEST
@@ -399,7 +402,7 @@ public sealed partial class RevisionQueueR06B : IExtensionApplication {
         var outHash=Hash(tmp);
         RevisionPublication.Publish(Root,id,input,pin,tmp,output,outHash,requestHash);
         pending=null;published=output;
-        Write(done,new{status="REVISION_WRITTEN_REOPENED",id,source=input,source_sha256=pin,revision=output,revision_sha256=outHash,created_handles=created,verified_modified_handles=stamps.Keys.ToArray(),erased_handles=erased,created_layers=createdLayers,verified_relative_xref_hashes=deps,verified_block_definitions=definitions.Keys.ToArray(),inspections,model_entity_delta=delta,units,layouts,operations=ops.Length,pid=Environment.ProcessId,title_and_plot_verified=false});
+        Write(done,new{status="REVISION_WRITTEN_REOPENED",id,source=input,source_sha256=pin,revision=output,revision_sha256=outHash,created_handles=created,verified_modified_handles=stamps.Keys.ToArray(),erased_handles=erased,created_layers=createdLayers,verified_layer_changes=layerChanges.Receipt,verified_relative_xref_hashes=deps,verified_block_definitions=definitions.Keys.ToArray(),inspections,model_entity_delta=delta,units,layouts,operations=ops.Length,pid=Environment.ProcessId,title_and_plot_verified=false});
 
       } catch(System.Exception ex){Write(done,new{status=published==null?"HOLD":"PUBLISHED_RECEIPT_ERROR",id,revision=published,source=boundSource,source_sha256=boundPin,reason=ex.Message,utc=DateTime.UtcNow});}
       finally{CleanupJob(ownedStage,pending);}
