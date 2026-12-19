@@ -315,3 +315,130 @@ def test_preflight_guard_portable_state_file(monkeypatch, tmp_path):
     assert updated["active_sheet"] == "ID-209-00"
     assert state_path.exists()
     assert guard.load_project_state()["active_sheet"] == "ID-209-00"
+
+class DialogDoc(FakeDoc):
+    sysvars = ("FILEDIA", "CMDDIA", "ATTDIA", "ATTREQ")
+
+    def __init__(self):
+        super().__init__()
+        self._vars.update(BLOCKEDITOR=0, ATTDIA=0)
+        self.history = []
+        self.fail_get = set()
+        self.fail_setup = set()
+        self.fail_restore = set()
+        self.ignore_restore = set()
+        self.ignore_setup = set()
+
+    def GetVariable(self, name):
+        if name in self.fail_get:
+            raise OSError("simulated read failure")
+        return super().GetVariable(name)
+
+    def SetVariable(self, name, val):
+        self.history.append((name, val))
+        if val == 1 and name in self.fail_restore:
+            raise OSError("simulated restore failure")
+        if (val == 1 and name in self.ignore_restore) or (
+            val == 0 and name in self.ignore_setup
+        ):
+            return
+        super().SetVariable(name, val)
+        if val == 0 and name in self.fail_setup:
+            raise OSError("simulated setup failure after applying value")
+
+    def SendCommand(self, command):
+        pytest.fail(f"the operator's command line must not be touched: {command!r}")
+
+
+@pytest.mark.parametrize("editor_active", [True, False], ids=["active", "unknown"])
+def test_create_block_never_exits_or_saves_block_editor(monkeypatch, editor_active):
+    doc = DialogDoc()
+    if editor_active:
+        doc._vars["BLOCKEDITOR"] = 1
+    else:
+        doc.fail_get.add("BLOCKEDITOR")
+    _patch_session(monkeypatch, FakeAcad(doc), doc)
+    expected = "BLOCK_EDITOR_ACTIVE" if editor_active else "BLOCK_EDITOR_STATE_UNKNOWN"
+    with pytest.raises(RuntimeError, match=expected):
+        srv.create_block_with_attributes("Example")
+    assert doc.history == []
+
+
+@pytest.mark.parametrize("action_fails", [False, True])
+def test_dialog_restore_on_success_and_operation_error(action_fails):
+    doc = DialogDoc()
+    original = dict(doc._vars)
+
+    def run():
+        with srv.suppress_autocad_dialogs(doc):
+            assert all(doc.GetVariable(v) == 0 for v in doc.sysvars)
+            if action_fails:
+                raise ValueError("test operation error")
+
+    if action_fails:
+        with pytest.raises(ValueError, match="test operation error"):
+            run()
+    else:
+        run()
+    assert doc._vars == original
+    assert not any(var == "ATTDIA" for var, _ in doc.history)
+
+
+def test_dialog_never_changes_settings_when_snapshot_is_incomplete():
+    doc = DialogDoc()
+    doc.fail_get.add("ATTREQ")
+    with pytest.raises(RuntimeError, match="DIALOG_PRECHECK_FAILED.*ATTREQ"):
+        with srv.suppress_autocad_dialogs(doc):
+            pytest.fail("operation ran without original values")
+    assert doc.history == []
+
+
+@pytest.mark.parametrize("case", ["after_write", "ignored_write"])
+def test_dialog_setup_failure_prevents_action_and_restores(case):
+    doc = DialogDoc()
+    original = dict(doc._vars)
+    if case == "after_write":
+        doc.fail_setup.add("CMDDIA")
+    else:
+        doc.ignore_setup.add("CMDDIA")
+    with pytest.raises(RuntimeError, match="DIALOG_SETUP_FAILED.*CMDDIA"):
+        with srv.suppress_autocad_dialogs(doc):
+            pytest.fail("operation ran with incomplete dialog setup")
+    assert doc._vars == original
+
+
+@pytest.mark.parametrize("restore_failure", ["set_error", "ignored_write", "read_error"])
+def test_dialog_restore_reports_failure_and_attempts_remaining_vars(restore_failure):
+    doc = DialogDoc()
+    with pytest.raises(srv.DialogRestoreError, match="DIALOG_RESTORE_UNVERIFIED.*ATTREQ") as caught:
+        with srv.suppress_autocad_dialogs(doc):
+            if restore_failure == "set_error":
+                doc.fail_restore.add("ATTREQ")
+            elif restore_failure == "ignored_write":
+                doc.ignore_restore.add("ATTREQ")
+            else:
+                doc.fail_get.add("ATTREQ")
+    assert "may already have changed" in str(caught.value)
+    assert doc._vars["CMDDIA"] == doc._vars["FILEDIA"] == 1
+
+
+def test_save_as_reports_unverified_restore_without_replaying(monkeypatch, tmp_path):
+    doc = DialogDoc()
+    doc.FullName = str(tmp_path / "source.dwg")
+    doc.Name = "source.dwg"
+    Path(doc.FullName).write_bytes(b"source")
+    _patch_session(monkeypatch, FakeAcad(doc), doc)
+    calls = []
+    save_as = doc.SaveAs
+
+    def save_once(path):
+        calls.append(path)
+        save_as(path)
+        doc.fail_restore.add("FILEDIA")
+
+    monkeypatch.setattr(doc, "SaveAs", save_once)
+    with pytest.raises(srv.DialogRestoreError, match="DIALOG_RESTORE_UNVERIFIED.*FILEDIA"):
+        srv.save_drawing_as(expected_full_path=str(tmp_path / "source.dwg"), destination="revision.dwg")
+    assert calls == [str(tmp_path / "revision.dwg")]
+    assert (tmp_path / "revision.dwg").exists()
+    assert (tmp_path / "source.dwg").read_bytes() == b"source"

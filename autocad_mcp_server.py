@@ -130,35 +130,75 @@ def ensure_command_idle(acad, doc) -> int:
     return cmd_state
 
 
+class DialogRestoreError(RuntimeError):
+    """The tool could not verify that the operator's dialog settings were restored."""
+
+
 @contextlib.contextmanager
 def suppress_autocad_dialogs(doc):
-    """
-    Temporarily disable all AutoCAD modal popups and attribute prompts
-    (FILEDIA, CMDDIA, ATTDIA, ATTREQ) and guarantee restoration afterward.
-    """
-    sysvars = {"FILEDIA": 0, "CMDDIA": 0, "ATTDIA": 0, "ATTREQ": 0}
+    """Apply temporary dialog settings, then restore and verify them."""
+    variables = ("FILEDIA", "CMDDIA", "ATTDIA", "ATTREQ")
     saved = {}
+    for var in variables:
+        try:
+            saved[var] = int(com_retry(lambda: doc.GetVariable(var)))
+        except Exception as exc:
+            raise RuntimeError(
+                f"DIALOG_PRECHECK_FAILED: cannot read {var}. No operation was run."
+            ) from exc
+
+    touched = []
+    operation_started = False
     try:
-        for var, target_val in sysvars.items():
-            with contextlib.suppress(Exception):
-                saved[var] = com_retry(lambda v=var: doc.GetVariable(v))
-                com_retry(lambda v=var, tv=target_val: doc.SetVariable(v, tv))
+        for var in variables:
+            try:
+                if saved[var] != 0:
+                    # A failing COM call can still have changed the setting.
+                    touched.append(var)
+                    com_retry(lambda: doc.SetVariable(var, 0))
+                if int(com_retry(lambda: doc.GetVariable(var))) != 0:
+                    raise RuntimeError("setting did not read back as zero")
+            except Exception as exc:
+                raise RuntimeError(
+                    f"DIALOG_SETUP_FAILED: cannot verify {var}=0. No operation was run."
+                ) from exc
+        operation_started = True
         yield
     finally:
-        for var, orig_val in saved.items():
-            with contextlib.suppress(Exception):
-                com_retry(lambda v=var, ov=orig_val: doc.SetVariable(v, ov))
+        failed = []
+        for var in reversed(touched):
+            try:
+                com_retry(lambda: doc.SetVariable(var, saved[var]))
+                if int(com_retry(lambda: doc.GetVariable(var))) != saved[var]:
+                    raise RuntimeError("readback differs from original value")
+            except Exception:
+                # Continue restoring the other variables, even if one failed.
+                logger.exception("AutoCAD dialog setting restore failed: %s", var)
+                failed.append(f"{var} (expected {saved[var]})")
+        if failed:
+            state = (
+                "The CAD action may already have changed the drawing or written a file."
+                if operation_started else "No CAD action ran."
+            )
+            raise DialogRestoreError(
+                "DIALOG_RESTORE_UNVERIFIED: " + ", ".join(failed) + ". "
+                + state + " Check AutoCAD settings and the drawing/output before retrying."
+            )
 
 
-def ensure_not_in_block_editor(doc) -> bool:
-    """If AutoCAD was left inside BEDIT mode (BLOCKEDITOR=1), close it safely so ModelSpace works."""
-    in_bedit = int(com_retry(lambda: doc.GetVariable("BLOCKEDITOR")))
-    if in_bedit == 1:
-        logger.warning("AutoCAD is trapped inside Block Editor (BEDIT). Exiting safely...")
-        com_retry(lambda: doc.SendCommand("\x03\x03._BCLOSE\n_Save\n"))
-        time.sleep(0.25)
-        return True
-    return False
+def ensure_not_in_block_editor(doc) -> None:
+    """Stop before modifying anything while the operator is editing a block."""
+    try:
+        in_bedit = int(com_retry(lambda: doc.GetVariable("BLOCKEDITOR")))
+    except Exception as exc:
+        raise RuntimeError(
+            "BLOCK_EDITOR_STATE_UNKNOWN: no block operation was run."
+        ) from exc
+    if in_bedit != 0:
+        raise RuntimeError(
+            "BLOCK_EDITOR_ACTIVE: finish or discard the block edit in AutoCAD "
+            "before retrying. cadCOMPANION did not close or save it."
+        )
 
 
 def _coerce_dyn_variant(prop, new_val: Any):

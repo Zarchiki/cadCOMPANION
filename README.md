@@ -163,13 +163,14 @@ cadcompanion-codex audit plan.dxf
 - `plot_active_layout_pdf` ตรวจ Layout ใน Paper Space การพล็อตเบื้องหน้า เครื่องพล็อต PDF แบบ `.pc3` ชื่อไฟล์ที่ไม่ซ้ำ และส่วนหัว `%PDF-`
 
 ### 4. Interactive Popup Suppression & Cross-Desktop Support
-- **`suppress_autocad_dialogs()`**: Temporarily enforces `FILEDIA=0`, `CMDDIA=0`, `ATTDIA=0`, and `ATTREQ=0`, guaranteeing restoration afterward.
+- **Dialog settings:** Tools that suppress prompts snapshot `FILEDIA`, `CMDDIA`, `ATTDIA`, and `ATTREQ` before changing them and verify restoration by reading the changed values back. If restoration cannot be verified, check settings and the drawing/output before retrying; the CAD action may already have run.
+- **Block Editor:** Block tools that require normal drawing space stop if Block Editor is open or its state is unknown. They do not close it or save the operator's changes.
 - Desktop access depends on the process permissions. Check `connection_status` to confirm COM visibility.
 - **Portable Relative Paths & State**: Resolves relative `.dwg`/`.pdf` paths against the active DWG directory (or `cwd`), with configurable state persistence via `CADCOMPANION_STATE_FILE`.
 
 **กล่องโต้ตอบและการมองเห็นเดสก์ท็อป**
 
-ระบบตั้ง `FILEDIA`, `CMDDIA`, `ATTDIA` และ `ATTREQ` เป็นศูนย์ชั่วคราวแล้วคืนค่าเดิม การเข้าถึงเดสก์ท็อปยังขึ้นกับสิทธิ์ของโปรเซส ให้ตรวจ `connection_status` ก่อนใช้ COM พาธสัมพัทธ์ของ DWG และ PDF อ้างอิงโฟลเดอร์แบบปัจจุบันหรือโฟลเดอร์ทำงาน ตั้งไฟล์เก็บสถานะผ่าน `CADCOMPANION_STATE_FILE`
+เครื่องมือที่พักกล่องโต้ตอบจะเก็บค่า `FILEDIA`, `CMDDIA`, `ATTDIA` และ `ATTREQ` ก่อนแก้ แล้วอ่านค่าที่เปลี่ยนกลับมาตรวจหลังคืนค่า หากยืนยันไม่ได้ ให้ตรวจค่ากับแบบหรือไฟล์ผลลัพธ์ก่อนสั่งซ้ำ เพราะคำสั่งอาจทำงานไปแล้ว เครื่องมือบล็อกที่ต้องใช้พื้นที่เขียนแบบปกติจะหยุดเมื่อ Block Editor เปิดอยู่หรือตรวจสถานะไม่ได้ โดยไม่ปิดหรือเซฟแทนผู้ใช้ การเข้าถึงเดสก์ท็อปยังขึ้นกับสิทธิ์ของโปรเซส ให้ตรวจ `connection_status` ก่อนใช้ COM พาธสัมพัทธ์ของ DWG และ PDF อ้างอิงโฟลเดอร์แบบปัจจุบันหรือโฟลเดอร์ทำงาน ตั้งไฟล์เก็บสถานะผ่าน `CADCOMPANION_STATE_FILE`
 
 ### 5. Zero-AutoCAD Headless DXF Engine (`ezdxf`)
 - Inspect, query, and audit `.dxf` files directly via `headless_dxf.py` (`dxf_inspect`, `dxf_query_entities`, `dxf_audit_quality`) without needing AutoCAD open.
