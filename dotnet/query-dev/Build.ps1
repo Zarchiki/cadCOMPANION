@@ -14,10 +14,10 @@ foreach($n in 'AcMgd.dll','AcDbMgd.dll','AcCoreMgd.dll'){$items.Add('/reference:
   $items.Add('"'+(Join-Path $PSScriptRoot 'UpgradeHost.cs')+'"')
 $items.Add('/out:"'+$out+'"')
 $shared=Join-Path $PSScriptRoot '..\rc-0.8.1'
-foreach($n in 'LayerQuery.cs','LayerDatabase.cs','LayerEdit.cs','LayerChanges.cs','EntityQuery.cs','QueryDatabase.cs','RevisionQueueR05.cs'){
+foreach($n in 'ParityPlot.cs','PlotQueue.cs','LayerQuery.cs','LayerDatabase.cs','LayerEdit.cs','LayerChanges.cs','EntityQuery.cs','QueryDatabase.cs','RevisionQueueR05.cs'){
   $items.Add('"'+(Join-Path $PSScriptRoot $n)+'"')
 }
-foreach($n in 'Publication.cs','ParityLayouts.cs','ParityXrefs.cs','ParityDimensionsBlocks.cs','ParityPlot.cs','PlotOperatorCommand.cs'){
+foreach($n in 'Publication.cs','ParityLayouts.cs','ParityXrefs.cs','ParityDimensionsBlocks.cs','PlotOperatorCommand.cs'){
   $items.Add('"'+(Join-Path $shared $n)+'"')
 }
 $rsp=Join-Path $OutFolder 'build.rsp'

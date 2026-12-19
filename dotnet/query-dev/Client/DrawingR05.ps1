@@ -132,11 +132,13 @@ if(!(Test-Path -LiteralPath $inbox) -or !(Test-Path -LiteralPath $claims) -or !(
 $guard=Join-Path $root 'client-enqueue.lock'
 $lock=[IO.File]::Open($guard,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 try {
+  . "$PSScriptRoot\PlotGuard.ps1"
   $blocked='JOB_PENDING_OR_UNRESOLVED_NO_JOB_SENT'
   if(@(Get-ChildItem -LiteralPath $inbox -Force -Filter '*.json').Count){throw $blocked}
   foreach($prior in Get-ChildItem -LiteralPath $claims -Force -Filter '*.json'){
     $key=$prior.BaseName
     if($prior.PSIsContainer -or $key -notmatch '^[a-zA-Z0-9_-]{8,64}$'){throw $blocked}
+    if(Test-PlotClaim $root $prior){continue}
     $path=Join-Path $receipts $prior.Name
     if(Test-Path -LiteralPath $path -PathType Leaf){
       $priorReply=Get-Content -LiteralPath (LocalPlain $path $false).FullName -Raw|ConvertFrom-Json

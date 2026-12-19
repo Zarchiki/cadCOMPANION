@@ -265,6 +265,12 @@ public sealed partial class RevisionQueueR06B : IExtensionApplication {
     next=DateTime.UtcNow.AddSeconds(2);busy=true;
     try {
 #if UPGRADE
+      if(pendingPlot is PendingPlot pendingJob){
+        if(DateTime.UtcNow<pendingJob.Deadline){State("PLOT_PENDING");return;}
+        pendingPlot=null;
+        Write(Path.Combine(Receipts,pendingJob.Id+".json"),new{status="HOLD",id=pendingJob.Id,reason="PLOT_DISPATCH_TIMEOUT"});
+        return;
+      }
       if(!Ready())return;
 #else
       State("IDLE");
@@ -285,7 +291,7 @@ public sealed partial class RevisionQueueR06B : IExtensionApplication {
         var requestHash=Convert.ToHexString(SHA256.HashData(requestBytes));
         using var job=JsonDocument.Parse(requestBytes);
         var j=job.RootElement;var op=j.GetProperty("operation").GetString();
-        Need(op=="edit_batch"||op=="inspect_copy","UNSUPPORTED_OPERATION");
+        Need(op=="edit_batch"||op=="inspect_copy"||op=="plot_staged_a3","UNSUPPORTED_OPERATION");
         Need(j.GetProperty("host_pid").GetInt32()==Environment.ProcessId,"HOST_MISMATCH");
 #if UPGRADE
         Need(j.GetProperty("session").GetString()==Session,"SESSION_CHANGED");
@@ -294,6 +300,7 @@ public sealed partial class RevisionQueueR06B : IExtensionApplication {
 #if ISOLATED
         CheckTestJob(j);
 #endif
+        if(op=="plot_staged_a3"){QueuePlot(id,j,requestHash);return;}
         var input=Full(j.GetProperty("source").GetString()!);Plain(input);Need(File.Exists(input),"SOURCE_NOT_FOUND");
         var pin=j.GetProperty("source_sha256").GetString()??"";
         Need(Regex.IsMatch(pin,"^[A-Fa-f0-9]{64}$"),"SOURCE_PIN_REQUIRED");

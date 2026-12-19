@@ -51,3 +51,20 @@ Use thaw to remove a single viewport freeze. Global on and frozen are independen
 LayerSample.cs is a separate test command excluded from the writer build. Compile it as LayerSample.dll using just the compiler and reference flags from build.rsp. Use only in an isolated test window with disposable shell.dwg and hash-pinned return.dwg beside the helper. Run CCDEVLAYERFIXTURE to generate vp-fixture.dwg and fixture.json, then load the DEV writer alone and run Test-NativeLayers.ps1 with -BuildDir and -Fixture pointing to that generated drawing in the same session. Use a fresh test directory each time.
 
 The AutoCAD 2026 GUI run verified two saved revisions, four independent layer inspections, and two rejected requests. Freezing and thawing one viewport left the other unchanged. Wrong layout and current-layer freeze returned HOLD. The original fixture hash stayed unchanged. Both GUI processes exited with code 0. Wildcard batch edits, viewport reset and arbitrary layer creation through layer_update are outside this test.
+
+### Native A3 PDF preview (DEV only)
+
+Use an isolated AutoCAD 2026 GUI session with one matching QueryDev writer. Use only a disposable, saved, self-contained drawing. Relative references are not staged. The active paper layout must already match the requested device, canonical A3 medium, orientation, plot style and 1:1 scale with foreground plotting enabled. The client does not change preferences. Use PowerShell 7 from the build directory and a Python interpreter with pypdf, pypdfium2 and Pillow.
+
+```powershell
+$plan = & ./Client/Plot.ps1 -Action stage -Source $fixture -Layout Layout1 -Media 'ISO_A3_(297.00_x_420.00_MM)' | ConvertFrom-Json
+$plan | Format-List
+# Review the plan and open only the returned open_copy in the isolated GUI.
+# Keep its saved paper layout active without editing. Submit once.
+& ./Client/Plot.ps1 -Action submit -Id $plan.id -PlanSha256 $plan.plan_sha256
+& ./Client/Plot.ps1 -Action receipt -Id $plan.id -WaitSeconds 60 -Python $python
+```
+
+Keep the ID. On timeout repeat only the receipt command. Keep the evidence under %LOCALAPPDATA%\cadCompanion\RevisionQueryDev including plots\<id>\sheet.pdf. Publication and page QA are separate. Both clients check previous plot claims against publication evidence before enqueueing. A missing receipt can be reconciled from matching evidence. Changed bytes block further submissions. No status authorizes automatic replay or release.
+
+Run Test-Plot.ps1 -BuildDir $dir -Python $python from the source directory for synthetic checks. Test-NativePlot.ps1 requires a separately prepared GUI fixture and PlotSample helper, excluded from the writer. The GUI trial produced one landscape A3 page. Autodesk emitted duplicate /PageMode entries, so readback reports PDF_QA_WARNING and release=false. Inspect the render manually. The fixture footer position was adjusted after this trial. The revised footer and subsequent client queue checks have not been tested in a second GUI run.
