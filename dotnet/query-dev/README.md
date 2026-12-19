@@ -68,3 +68,9 @@ $plan | Format-List
 Keep the ID. On timeout repeat only the receipt command. Keep the evidence under %LOCALAPPDATA%\cadCompanion\RevisionQueryDev including plots\<id>\sheet.pdf. Publication and page QA are separate. Both clients check previous plot claims against publication evidence before enqueueing. A missing receipt can be reconciled from matching evidence. Changed bytes block further submissions. No status authorizes automatic replay or release.
 
 Run Test-Plot.ps1 -BuildDir $dir -Python $python from the source directory for synthetic checks. Test-NativePlot.ps1 requires a separately prepared GUI fixture and PlotSample helper, excluded from the writer. The GUI trial produced one landscape A3 page. Autodesk emitted duplicate /PageMode entries, so readback reports PDF_QA_WARNING and release=false. Inspect the render manually. The fixture footer position was adjusted after this trial. The revised footer and subsequent client queue checks have not been tested in a second GUI run.
+
+### Catalog regression
+
+Before hashing, the DEV writer now blanks the duplicate sidebar preference only in the recognized DWG To PDF scratch catalog (classic xref, up to 64 MiB). It keeps /UseOC and the outline tree. Other formats remain unchanged. Native tests now reject QA warnings. Published files and receipts remain immutable.
+
+Run `pwsh -File Test-Catalog.ps1 -Proof $originalPilotPdf -Python $python` on the original pilot proof. A separate copy passed strict parsing, A3 checks and pixel comparison at 144 dpi. The updated DLL still needs an AutoCAD GUI run.

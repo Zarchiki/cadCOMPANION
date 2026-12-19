@@ -34,7 +34,7 @@ $j|ConvertTo-Json|Set-Content "$Lab\submit.json"
 Assert-Test ($j.status -eq 'QUEUED_NOT_EXECUTED' -and $j.host_pid -eq $s.pid) 'NO_JOB'
 $qa=& $client -Action receipt -Id $j.id -Python $Python -WaitSeconds 60|ConvertFrom-Json
 $qa|ConvertTo-Json|Set-Content "$Lab\qa.json"
-Assert-Test ($qa.status -in 'PDF_QA_PASS','PDF_RECOVERED_QA_PASS','PDF_QA_WARNING') "QA_HOLD $($qa.reason)"
+Assert-Test ($qa.status -in 'PDF_QA_PASS','PDF_RECOVERED_QA_PASS') "QA_HOLD $($qa.reason)"
 $again=& $client -Action receipt -Id $j.id -Python $Python|ConvertFrom-Json
 Assert-Test ($qa.sha256 -eq $again.sha256 -and (Get-FileHash $plan.output).Hash -eq $qa.sha256 -and @(Get-ChildItem (Split-Path $plan.output) -Filter *.pdf).Count -eq 1 -and (Get-DrawingHash $src) -eq $hash -and (Get-FileHash $plan.open_copy).Hash -eq $hash) 'DRIFT'
 Copy-Item -LiteralPath $plan.output -Destination "$Lab\proof.pdf"

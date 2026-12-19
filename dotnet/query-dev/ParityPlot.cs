@@ -126,6 +126,8 @@ public static class ParityPlot
             var privateBase = Path.Combine(scratch, "sheet.pdf");
             NativePlot(plotInfo, source, privateBase);
             var file = FindSingleNativeResult(scratch);
+            if (Equal(request.Device, "DWG To PDF.pc3"))
+                PdfCatalog.NormalizeScratch(file);
             var inspected = InspectPdfBytes(file);
             Need(ReferenceEquals(document, dm.MdiActiveDocument) && Equal(manager.CurrentLayout, current),
                 "ACTIVE_DOCUMENT_OR_LAYOUT_CHANGED");
