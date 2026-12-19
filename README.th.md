@@ -5,9 +5,9 @@
 | Branch | Antigravity · Live COM | Codex · แก้ DWG ใน AutoCAD | Codex · DXF ออฟไลน์ | ฟีเจอร์หลัก |
 |---|---|---|---|---|
 | [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | ✅ | — ต่อ Live COM ตรงจาก sandbox ไม่ได้ | ✅ อ่านอย่างเดียว | อ่าน แก้แบบ และพล็อตผ่าน COM; ตรวจ DXF แยกแบบออฟไลน์ |
-| [dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) | — ถ้าจะใช้ Live COM ให้ไป main | ✅ ทางที่ออกแบบไว้* | — ให้ใช้ main | ไม่ต้องลงทะเบียนไฟล์ เพิ่มเส้นปิดและเซฟเป็น DWG revision ใหม่ ยังไม่รองรับพล็อต |
+| [dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) | — ถ้าจะใช้ Live COM ให้ไป main | ✅ ทดสอบการเขียนแล้ว* | — ให้ใช้ main | ไม่ต้องลงทะเบียนไฟล์ แก้ DWG ด้วยคำสั่งที่รองรับแล้วเซฟเป็น revision ใหม่ ไม่รวมพล็อต PDF อัตโนมัติ |
 
-\* สาขา dotnet บิลด์ผ่านแล้ว แต่ยังไม่ได้ยืนยันการเขียน DWG จริง ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน
+\* R06B ทดสอบเซฟและเปิดตรวจ DWG บน AutoCAD 2026 ได้ 2 ไฟล์ แต่ยังไม่ยืนยันครบทุกคำสั่ง ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน
 
 > **Using Codex for native DWG editing? Use [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
 >
@@ -20,7 +20,7 @@
 | วิธี | ใช้เมื่อ | ถ้าใช้ไม่ได้ |
 |---|---|---|
 | **1. Desktop MCP / Live COM** | ต้องอ่านหรือแก้ DWG และพล็อต Layout ใน AutoCAD ที่เปิดอยู่ ผ่านเครื่องมือที่ได้รับอนุญาตบน Windows Desktop เดียวกัน | ถ้า COM มองไม่เห็น AutoCAD ให้ใช้วิธี 2 สำหรับงานทดลองที่รองรับ ถ้าเป็นงานโครงการจริงให้ผู้ควบคุมตรวจผ่าน Desktop ที่ได้รับอนุญาต |
-| **2. cadCompanion .NET** | ใช้สาขา dotnet สำหรับ Codex ที่ต่อ Live COM จาก sandbox ไม่ได้ ไม่ต้องลงทะเบียนไฟล์ และเซฟออกเป็น revision ใหม่ | ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน รุ่นนี้ยังไม่ได้ยืนยันการเขียน DWG จริงหรือพล็อต |
+| **2. cadCompanion .NET** | ใช้สาขา dotnet สำหรับ Codex ที่ต่อ Live COM จาก sandbox ไม่ได้ ไม่ต้องลงทะเบียนไฟล์ และเซฟออกเป็น revision ใหม่ | ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน รุ่นนี้ไม่รวมการพล็อต PDF อัตโนมัติ |
 | **ทางสำรอง อ่าน DXF ออฟไลน์** | ทั้งสองวิธีใช้ไม่ได้ หรือต้องการตรวจข้อมูลโดยไม่เปิด AutoCAD | ใช้ DXF สำเนาที่ได้รับอนุญาต งานเขียน DWG และพล็อตจริงยังคง HOLD |
 
 **ก่อนเปลี่ยนวิธี** ตรวจสถานะคิว ใบรับงาน ไฟล์ที่เกิดขึ้น และ handle ของวัตถุเดิมก่อนเสมอ ห้ามส่งงานเขียนซ้ำโดยอัตโนมัติ หากระบบแจ้งว่า AutoCAD กำลังทำงาน ให้รอคำสั่งเดิมจบก่อน ห้ามให้สองตัวเขียนไฟล์เดียวกันพร้อมกัน
@@ -55,7 +55,7 @@
 
 ## วิธี 2 ใช้ cadCompanion .NET
 
-เหมาะกับ Codex ที่รันใน sandbox และต่อ Live COM โดยตรงไม่ได้ ให้ปลั๊กอินทำงานภายใน AutoCAD 2026 และรับงานผ่านคิวไฟล์ในเครื่อง ไม่ต้องลงทะเบียน DWG ล่วงหน้า งานที่รองรับในตอนนี้คือเพิ่มเส้นปิดและเซฟเป็น revision ใหม่ ไม่ทับต้นฉบับ ซอร์สบิลด์ผ่านแล้ว แต่ยังไม่ได้ยืนยันการเขียน DWG จริงหรือพล็อตในสาขานี้
+เหมาะกับ Codex ที่รันใน sandbox และต่อ Live COM โดยตรงไม่ได้ ให้ปลั๊กอินทำงานภายใน AutoCAD 2026 และรับงานผ่านคิวไฟล์ในเครื่อง ไม่ต้องลงทะเบียน DWG ล่วงหน้า ใช้คำสั่งแก้แบบที่รองรับและเซฟเป็น revision ใหม่ ไม่ทับต้นฉบับ สาขานี้บิลด์แยกจากรุ่นเสถียร 1.3.0 บน main และไม่รวมพล็อต PDF อัตโนมัติ
 
 เปิด [คู่มือ cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) เพื่อดูวิธีบิลด์ โหลดปลั๊กอิน และส่งงาน AutoCAD ต้องเปิดอยู่ก่อน ไม่ต้องลดข้อกำหนดความปลอดภัยเพื่อเชื่อมต่อ
 
