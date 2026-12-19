@@ -2,40 +2,36 @@
 
 Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)** (Facebook Page)
 
-## Feature comparison
+## Choose a branch
 
-| Feature | [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | [.NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) |
+| Feature | [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | [dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) |
 |---|---|---|
-| Primary workflow | Python tools and integrated .NET RC | .NET development and testing |
-| AutoCAD connection | Live COM on an interactive desktop or the .NET queue | .NET queue without direct COM |
-| Native DWG editing | Active drawing via COM or a new revision via .NET | New revision with reopen checks |
-| Entity and layer inspection | Live drawing or saved copy | Saved copy |
-| Layer properties and viewport freeze/thaw | COM or .NET | Development build |
-| PDF plotting | Active layout via COM or A3 preview via .NET | A3 preview in the development build |
-| Read-only offline DXF | Included | Python tools also present |
-| Writer setup | RC package with verified autoload on a pilot installation | Separate build for isolated tests |
+| Workflow | Python / Live COM | Native .NET 0.8.2 RC |
+| Connection | Interactive desktop with AutoCAD | PowerShell client and one AutoCAD 2026 writer |
+| DWG edits | Work on the active drawing | Edit a saved drawing and reopen a new revision |
+| Entity and layer queries | Live drawing | Saved copy |
+| Layer properties and viewport freeze/thaw | Live COM | Queued edits |
+| PDF plotting | Active layout via COM | A3 preview from a staged layout |
+| Offline inspection | Read-only DXF | Use main for DXF |
+| Job recovery | Check the drawing before retrying | Look up the same job ID and verify the published file hash |
 
-**For new .NET work, use [0.8.2 RC on main](https://github.com/Zarchiki/cadCOMPANION/tree/main/dotnet).** The [dotnet branch](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet/query-dev) keeps the development build. Use one writer with its matching client and queue. Never replay an old job in another queue.
-
-The .NET PDF test covered one disposable landscape A3 layout at 1:1 in AutoCAD 2026. Batch plotting and other paper sizes remain unverified.
-
-> **Using Codex for native DWG editing? Use [cadCompanion .NET](dotnet/README.md).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
+> **Using Codex for native DWG editing? Use [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
 >
-> **ถ้าใช้ Codex แก้ไฟล์ DWG ใน AutoCAD ให้ใช้ [cadCompanion .NET](dotnet/README.md)** เพราะ `main` ต่อ Live COM ตรงจาก sandbox ของ Codex ไม่ได้ ส่วนการอ่าน DXF ออฟไลน์ยังใช้ได้
+> **ถ้าใช้ Codex แก้ไฟล์ DWG ใน AutoCAD ให้ใช้ [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)** เพราะ `main` ต่อ Live COM ตรงจาก sandbox ของ Codex ไม่ได้ ส่วนการอ่าน DXF ออฟไลน์ยังใช้ได้
 
-**1.3.0 Stable** · Live AutoCAD COM for Antigravity on Windows. Codex support in this release is limited to read-only offline DXF. [cadCompanion .NET](dotnet/README.md)
+**1.3.0 Stable** · Live AutoCAD COM for Antigravity on Windows. Codex support in this release is limited to read-only offline DXF. [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
 
-**รุ่นเสถียร 1.3.0** · ใช้ Live COM กับ Antigravity บน Windows ส่วน Codex ในรุ่นนี้ใช้ตรวจ DXF ออฟไลน์แบบอ่านอย่างเดียว เปิด [คู่มือภาษาไทยล้วน](README.th.md) และ [คู่มือ cadCompanion .NET](dotnet/README.md)
+**รุ่นเสถียร 1.3.0** · ใช้ Live COM กับ Antigravity บน Windows ส่วน Codex ในรุ่นนี้ใช้ตรวจ DXF ออฟไลน์แบบอ่านอย่างเดียว เปิด [คู่มือภาษาไทยล้วน](README.th.md) และ [คู่มือ cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
 
 ## Choose a connection
 
 | Route | When to use it | If unavailable |
 |---|---|---|
-| Desktop MCP / Live COM | An authorized interactive Windows desktop can see the running AutoCAD instance. Use `connection_status` with a known working copy before using drawing tools. | If COM is invisible, see [cadCompanion .NET](dotnet/README.md) for supported operations. A busy application should finish its current command first. |
-| [cadCompanion .NET](dotnet/README.md) | For sandboxed Codex sessions that cannot reach Live COM. Use the local .NET plug-in for supported edits and save to a new DWG revision without file preregistration. | AutoCAD must already be open with the plug-in loaded. Automated A3 PDF previews require the 0.8.2 RC build. |
+| Desktop MCP / Live COM | An authorized interactive Windows desktop can see the running AutoCAD instance. Use `connection_status` with a known working copy before using drawing tools. | If COM is invisible, see [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) for supported operations. A busy application should finish its current command first. |
+| [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) | For sandboxed Codex sessions that cannot reach Live COM. Use the local .NET plug-in for supported edits and save to a new DWG revision without file preregistration. | AutoCAD must already be open with the plug-in loaded. Automated A3 PDF previews require the 0.8.2 RC build. |
 | Read-only DXF | Both native routes are unavailable, or inspection alone is sufficient. | Use an authorized DXF export. DWG writes and native plotting remain on hold. |
 
-Before switching, check the queue, receipts, handles and existing files. Do not submit a second write for the same work. Do not change security settings to force a connection. The optional .NET source is included under [dotnet/](dotnet/README.md) on main.
+Before switching, check the queue, receipts, handles and existing files. Do not submit a second write for the same work. Do not change security settings to force a connection. Use the [dotnet branch](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) for the .NET writer.
 
 Build the RC separately. The v1.3.0 stable tag is unchanged.
 
@@ -47,7 +43,7 @@ Build the RC separately. The v1.3.0 stable tag is unchanged.
 | [cadCompanion .NET](README.th.md#dotnet-queue) | สำหรับ Codex ที่อยู่ใน sandbox และต่อ Live COM ไม่ได้ ส่งคำสั่งแก้ DWG ที่รองรับแล้วเซฟเป็น revision ใหม่โดยไม่ต้องลงทะเบียนไฟล์ | ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน ใช้ 0.8.2 RC สำหรับพล็อต PDF A3 ผ่านคิว |
 | [DXF ออฟไลน์](README.th.md#offline-dxf) | อ่าน ค้นหา และตรวจสำเนา DXF เมื่อทั้งสองช่องทางใช้ไม่ได้ | งานเขียน DWG และพล็อตจริงยังต้องรอช่องทาง Native |
 
-ก่อนเปลี่ยนช่องทาง ให้ตรวจคิว ใบรับงาน handle และไฟล์ที่สร้างไว้ ห้ามส่งงานเขียนเดิมซ้ำหรือปรับลดความปลอดภัยเพื่อเชื่อมต่อ โค้ด cadCompanion .NET อยู่ใน [dotnet/](dotnet/README.md) บน main แยกจากแท็กเสถียร `v1.3.0`
+ก่อนเปลี่ยนช่องทาง ให้ตรวจคิว ใบรับงาน handle และไฟล์ที่สร้างไว้ ห้ามส่งงานเขียนเดิมซ้ำหรือปรับลดความปลอดภัยเพื่อเชื่อมต่อ โค้ด Writer อยู่ใน [branch dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) แยกจากแท็กเสถียร `v1.3.0`
 
 ใช้ Client กับ Writer รุ่นเดียวกันและโหลด Writer เพียงตัวเดียว
 
