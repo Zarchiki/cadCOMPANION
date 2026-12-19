@@ -1,27 +1,22 @@
-# cadCompanion .NET · 0.8.1 RC
+# cadCOMPANION .NET
 
 Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)** (Facebook Page)
 
-[ภาษาไทย](README.th.md) · [Install and run a first job](dotnet/README.md) · [Source and test results](dotnet/rc-0.8.1/README.md)
+[ภาษาไทย](README.th.md) · [Development guide](dotnet/query-dev/README.md) · [Earlier release guide](dotnet/README.md)
 
-Use the **dotnet** branch to create a new DWG revision from a saved, local drawing in millimetres. The PowerShell client sends structured edits to a writer running inside AutoCAD 2026 on Windows. The writer saves a separate file and opens it again to check the changes. No drawing registration or direct COM connection is required.
+## Feature comparison
 
-**Start in [dotnet/rc-0.8.1](dotnet/rc-0.8.1/).** The scripts directly under `dotnet/` belong to R06B. Keep older writers inactive. For interactive Live COM or read-only DXF tools, see [main](https://github.com/Zarchiki/cadCOMPANION/tree/main).
+| Feature | [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | [.NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) |
+|---|---|---|
+| Primary workflow | Python tools and integrated .NET RC | .NET development and testing |
+| AutoCAD connection | Live COM on an interactive desktop or the .NET queue | .NET queue without direct COM |
+| Native DWG editing | Active drawing via COM or a new revision via .NET | New revision with reopen checks |
+| Entity and layer inspection | Live drawing or saved copy | Saved copy |
+| Layer properties and viewport freeze/thaw | COM or .NET | Development build |
+| PDF plotting | Active layout via COM or A3 preview via .NET | A3 preview in the development build |
+| Read-only offline DXF | Included | Python tools also present |
+| Writer setup | RC package with verified autoload on a pilot installation | Separate build for isolated tests |
 
-## Already installed?
+**For new .NET work, use [0.8.2 RC on main](https://github.com/Zarchiki/cadCOMPANION/tree/main/dotnet).** The [dotnet branch](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet/query-dev) keeps the development build. Use one writer with its matching client and queue. Never replay an old job in another queue.
 
-From the repository root in PowerShell 7, check the local writer without submitting a job.
-
-```powershell
-pwsh -NoProfile -File .\dotnet\rc-0.8.1\Client\DrawingR05.ps1 -Action status
-```
-
-1. Wait for **READY**. Use one AutoCAD session and the matching client under the same Windows account.
-2. [Plan a disposable circle](dotnet/README.md#plan), review the source hash and output folder, then submit once.
-3. Save the job ID. **QUEUED_NOT_EXECUTED** confirms only that the request entered the queue. [Look up the result](dotnet/README.md#receipt) before relying on a revision.
-
-If the receipt is missing, use the **same ID**. The client can verify publication from the stored evidence and the output hash. Never resubmit an uncertain edit as a new job.
-
-## What was verified?
-
-The GUI pilot covered automatic loading, circle geometry, SaveAs, reopening and recovery after a restart when receipt writes failed. One revision remained and the source hash stayed unchanged. This release candidate does not certify every operation, drawing quality or PDF output. The Shell Client does not submit plot jobs.
+The .NET PDF test covered one disposable landscape A3 layout at 1:1 in AutoCAD 2026. Batch plotting and other paper sizes remain unverified.
