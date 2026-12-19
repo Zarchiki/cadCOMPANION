@@ -1,5 +1,7 @@
 # cadCompanion .NET
 
+[Writer และ Shell Client 0.8.1 RC](dotnet/rc-0.8.1/README.md) · คู่มือด้านล่างเป็นของ R06B รุ่นก่อน
+
 ## เลือก branch ให้ตรงกับงาน
 
 | Branch | Antigravity · Live COM | Codex · แก้ DWG ใน AutoCAD | Codex · DXF ออฟไลน์ | ฟีเจอร์หลัก |

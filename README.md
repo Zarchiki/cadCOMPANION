@@ -1,5 +1,7 @@
 # cadCompanion .NET
 
+[0.8.1 RC writer and Shell Client](dotnet/rc-0.8.1/README.md) · The instructions below cover older R06B.
+
 ## Pick your branch
 
 | Branch | Antigravity · Live COM | Codex · native DWG | Codex · offline DXF | What it does |
