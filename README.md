@@ -1,20 +1,25 @@
-# cadCompanion .NET
+# cadCompanion .NET · 0.8.1 RC
 
-[0.8.1 RC writer and Shell Client](dotnet/rc-0.8.1/README.md) · The instructions below cover older R06B.
+[ภาษาไทย](README.th.md) · [Install and run a first job](dotnet/README.md) · [Source and test results](dotnet/rc-0.8.1/README.md)
 
-## Pick your branch
+Use the **dotnet** branch to create a new DWG revision from a saved, local drawing in millimetres. The PowerShell client sends structured edits to a writer running inside AutoCAD 2026 on Windows. The writer saves a separate file and opens it again to check the changes. No drawing registration or direct COM connection is required.
 
-| Branch | Antigravity · Live COM | Codex · native DWG | Codex · offline DXF | What it does |
-|---|---|---|---|---|
-| [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | ✅ | — No direct Live COM from sandbox | ✅ Read-only | Read/edit live CAD and plot via COM; inspect exported DXF separately. |
-| [dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) | — Use main for Live COM | ✅ Verified write path* | — Use main | Typed edits, no file preregistration, new DWG revisions; no plotting. |
+**Start in [dotnet/rc-0.8.1](dotnet/rc-0.8.1/).** The scripts directly under `dotnet/` belong to R06B. Keep older writers inactive. For interactive Live COM or read-only DXF tools, see [main](https://github.com/Zarchiki/cadCOMPANION/tree/main).
 
-\* The R06B writer saved and reopened two test DWGs in AutoCAD 2026. Not every operation is verified. AutoCAD must already be open with the plug-in loaded.
+## Already installed?
 
-**Using Codex to edit a DWG in AutoCAD? Use this branch.** The local plug-in runs inside AutoCAD so a sandboxed Codex process does not need direct Live COM access.
+From the repository root in PowerShell 7, check the local writer without submitting a job.
 
-[Build and use cadCompanion .NET](dotnet/README.md) · [คู่มือภาษาไทย](README.th.md)
+```powershell
+pwsh -NoProfile -File .\dotnet\rc-0.8.1\Client\DrawingR05.ps1 -Action status
+```
 
-There is no drawing preregistration. Point the job at a saved local DWG; it writes a separate revision without overwriting the source. The receiver has a typed edit surface, not full Live COM parity. Automated PDF plotting is not part of this build.
+1. Wait for **READY**. Use one AutoCAD session and the matching client under the same Windows account.
+2. [Plan a disposable circle](dotnet/README.md#plan), review the source hash and output folder, then submit once.
+3. Save the job ID. **QUEUED_NOT_EXECUTED** confirms only that the request entered the queue. [Look up the result](dotnet/README.md#receipt) before relying on a revision.
 
-For the stable Live COM and offline DXF tools, use [main](https://github.com/Zarchiki/cadCOMPANION/tree/main).
+If the receipt is missing, use the **same ID**. The client can verify publication from the stored evidence and the output hash. Never resubmit an uncertain edit as a new job.
+
+## What was verified?
+
+The GUI pilot covered automatic loading, circle geometry, SaveAs, reopening and recovery after a restart when receipt writes failed. One revision remained and the source hash stayed unchanged. This release candidate does not certify every operation, drawing quality or PDF output. The Shell Client does not submit plot jobs.

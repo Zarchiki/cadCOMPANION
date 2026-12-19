@@ -1,10 +1,10 @@
 # AutoCAD 2026 revision writer 0.8.1 RC
 
-This directory contains the Windows writer and matched PowerShell clients. The parent directory documents the older R06B implementation. Run only one writer. This source snapshot excludes site-specific migration, Python adapters, registry exports and job data.
+This directory contains the Windows writer and matched PowerShell clients. See the [bilingual setup guide](../README.md) for installation, rollback and your first revision. Run only one writer. This source snapshot excludes site-specific migration, Python adapters, registry exports and job data.
 
 ## Build and verify
 
-Use PowerShell 7 on Windows with AutoCAD 2026, .NET SDK 9.0.321 and Microsoft.NETCore.App.Ref 8.0.34. From this directory run
+Use PowerShell 7 on Windows with AutoCAD 2026, .NET SDK 9.0.321 and Microsoft.NETCore.App.Ref 8.0.34. From this directory run the commands below. Adjust the AutoCAD path for your machine.
 
 ~~~powershell
 pwsh -NoProfile -File Build.ps1 -AutoCADRoot 'C:\Program Files\Autodesk\AutoCAD 2026'

@@ -1,18 +1,25 @@
-# cadCompanion .NET
+# cadCompanion .NET · 0.8.1 RC
 
-[Writer และ Shell Client 0.8.1 RC](dotnet/rc-0.8.1/README.md) · คู่มือด้านล่างเป็นของ R06B รุ่นก่อน
+[English](README.md) · [ติดตั้งและทดลองเขียน DWG](dotnet/README.md) · [ซอร์สและผลทดสอบ](dotnet/rc-0.8.1/README.md)
 
-## เลือก branch ให้ตรงกับงาน
+ใช้ branch **dotnet** เมื่อต้องการสร้าง DWG ฉบับแก้ไขจากแบบที่บันทึกลงเครื่องแล้วและใช้หน่วยมิลลิเมตร Shell Client ส่งรายการแก้ไขให้ Writer ที่ทำงานใน AutoCAD 2026 บน Windows จากนั้น Writer บันทึกเป็นไฟล์ใหม่และเปิดกลับเพื่อตรวจผล ต้นฉบับยังอยู่ที่เดิม ไม่ต้องลงทะเบียนแบบหรือต่อ COM โดยตรง
 
-| Branch | Antigravity · Live COM | Codex · แก้ DWG ใน AutoCAD | Codex · DXF ออฟไลน์ | ฟีเจอร์หลัก |
-|---|---|---|---|---|
-| [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | ✅ | — ต่อ Live COM ตรงจาก sandbox ไม่ได้ | ✅ อ่านอย่างเดียว | อ่าน แก้แบบ และพล็อตผ่าน COM; ตรวจ DXF แยกแบบออฟไลน์ |
-| [dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) | — ถ้าจะใช้ Live COM ให้ไป main | ✅ ทดสอบการเขียนแล้ว* | — ให้ใช้ main | ไม่ต้องลงทะเบียนไฟล์ แก้แบบด้วยชุดคำสั่งที่รองรับ และเซฟเป็น DWG revision ใหม่ ยังไม่รองรับพล็อต |
+**เริ่มที่ [dotnet/rc-0.8.1](dotnet/rc-0.8.1/)** สคริปต์ที่อยู่ตรงใต้ `dotnet/` เป็นรุ่น R06B ให้เก็บ Writer เก่าไว้นอกเส้นทางโหลดอัตโนมัติ สำหรับ Live COM และเครื่องมืออ่าน DXF ดูที่ [main](https://github.com/Zarchiki/cadCOMPANION/tree/main)
 
-\* ตัวเขียน R06B เซฟและเปิดตรวจ DWG ทดสอบได้ 2 ไฟล์ใน AutoCAD 2026 ไม่ได้ยืนยันทุกคำสั่ง ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน
+## ติดตั้งแล้วเริ่มอย่างไร
 
-**ใช้ Codex เพื่อแก้ DWG ใน AutoCAD ให้ใช้สาขานี้** โดยเฉพาะเมื่อ Codex รันใน sandbox และต่อ Live COM โดยตรงไม่ได้ ปลั๊กอินทำงานภายใน AutoCAD และรับงานผ่านคิวในเครื่อง
+เปิด PowerShell 7 ที่โฟลเดอร์หลักของ repository แล้วตรวจสถานะ คำสั่งนี้ไม่ส่งงานเขียนแบบ
 
-[วิธีบิลด์และใช้งาน cadCompanion .NET](dotnet/README.md) · [Live COM และ DXF ออฟไลน์](https://github.com/Zarchiki/cadCOMPANION/tree/main)
+```powershell
+pwsh -NoProfile -File .\dotnet\rc-0.8.1\Client\DrawingR05.ps1 -Action status
+```
 
-ไม่ต้องลงทะเบียน DWG ล่วงหน้า ให้ระบุไฟล์ DWG ที่บันทึกแล้ว ระบบแก้บนสำเนาภายในและบันทึกผลเป็น revision ใหม่ ไม่ทับต้นฉบับ รุ่นนี้ไม่ได้รองรับทุกคำสั่งของ Live COM และไม่เปิดพล็อต PDF อัตโนมัติ
+1. รอ **READY** เปิด AutoCAD เพียงหนึ่งเซสชันและใช้ Client รุ่นที่ตรงกันในบัญชี Windows เดียวกัน
+2. [ลองวางแผนวาดวงกลมบนสำเนาแบบ](dotnet/README.md#plan) ตรวจ hash ต้นฉบับและโฟลเดอร์ผลลัพธ์ แล้วส่งงานครั้งเดียว
+3. เก็บ Job ID ไว้ **QUEUED_NOT_EXECUTED** หมายถึงเข้าคิวแล้วเท่านั้น ให้[ตรวจผลด้วย ID เดิม](dotnet/README.md#receipt) ก่อนใช้ไฟล์
+
+ถ้าใบยืนยันผลหรือ receipt หาย ให้ค้นด้วย **ID เดิม** ระบบจะตรวจหลักฐานการบันทึกและ hash ของไฟล์ปลายทาง อย่าส่งคำสั่งเดิมเป็นงานใหม่เมื่อยังไม่ทราบผล
+
+## ทดสอบอะไรแล้วบ้าง
+
+ทดสอบกับ AutoCAD แบบมีหน้าต่างจริงแล้ว ทั้งการโหลดอัตโนมัติ วาดวงกลม บันทึกเป็นไฟล์ใหม่ เปิดกลับตรวจรูปทรง และกู้ผลหลังเปิดโปรแกรมใหม่เมื่อเขียน receipt ไม่สำเร็จ ได้ revision เดียวและ hash ต้นฉบับไม่เปลี่ยน รุ่นนี้ยังเป็น RC การทดสอบไม่ได้ครอบคลุมทุกคำสั่ง คุณภาพงานแบบ หรือผลพล็อต PDF และ Shell Client ไม่รองรับการส่งงานพล็อต
