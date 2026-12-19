@@ -67,3 +67,6 @@ Thumbs.db
 /dotnet-queue/**/*.dwg
 /dotnet-queue/**/*.ctb
 /dotnet-queue/**/*.pdf
+
+/dotnet/bin/
+/dotnet/**/__pycache__/

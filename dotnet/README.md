@@ -1,21 +1,36 @@
-# cadCompanion .NET
+# cadCompanion .NET (R06B)
 
-## ข้อบ่งใช้: Codex ที่รันใน sandbox
+Use this branch for native DWG edits from a Windows Codex sandbox that cannot reach Live COM. The plug-in runs inside AutoCAD; the client and plug-in must be able to access the same local file queue. This does not start AutoCAD, cross a cloud/machine boundary by itself, or change sandbox or AutoCAD trust settings.
 
-ใช้สาขา .NET นี้เมื่อ Codex รันใน sandbox หรือเดสก์ท็อปแยก และต่อ AutoCAD Live COM ตรงไม่ได้ ตัวรับคิว .NET ทำงานภายใน AutoCAD ส่วน Codex ส่งงานผ่านคิวไฟล์ในเครื่อง โดยไม่ต้องผ่อนข้อจำกัด sandbox วิธีนี้ต้องให้ AutoCAD เปิดและโหลดปลั๊กอินก่อน ไม่ได้เปิด AutoCAD จากสถานะปิดเอง
+## Build and load
 
-Use this .NET branch when Codex runs in a sandbox or separate Windows desktop and cannot attach to AutoCAD via Live COM. The.NET host runs inside AutoCAD; Codex submits jobs through a local file queue without relaxing the sandbox. AutoCAD must already be open and the plugin loaded.
+From PowerShell 7, with AutoCAD 2026 and the .NET 8 targeting pack installed:
 
-No input register and no fixture alias. The user names a saved local DWG per job. AutoCAD must have it active and clean (finish commands and save the working DWG if necessary). Never writes over the source. Saves a new _R001/_R002 revision, reopens it and verifies the entity, original model entity count, layouts and units before publishing. This branch replaces the older fixed-fixture queue. An unlocked, ordinary local path is required. Output beside the source, or a separate Documents folder for Approved/Master/Issued folders. Existing revisions are never overwritten.
+```powershell
+pwsh -NoProfile -File .\Build.ps1 -AutoCADDir 'C:\Program Files\Autodesk\AutoCAD 2026' -Bundle
+```
 
-Install for an explicit test only: manually NETLOAD cadCompanionDOTNET.RevisionR03.dll using the current AutoCAD security policy, with no trust changes. It starts the separate R03 queue. CCREVSTOP stops it; CCREVSTART resumes it. Until loaded, the client refuses to send.
-Commands (PowerShell 7):
-  pwsh -NoProfile -File .\Revision.ps1 status
-  pwsh -NoProfile -File .\Revision.ps1 plan-heart -Source 'C:\CAD\Sample.dwg' -Width 100
-  pwsh -NoProfile -File .\Revision.ps1 submit-heart -Source 'C:\CAD\Sample.dwg' -Width 100
-  pwsh -NoProfile -File .\Revision.ps1 receipt -Id <returned id>
-Width is in drawing units; check the source units first. Native edit surface in this build is adding a closed model-space polyline, not every CAD operation; no plot operation. A claim without a receipt is not safe to replay. Native AutoCAD execution is not yet verified.
+This source build targets the .NET 8 AutoCAD 2026 host used in the test. Other AutoCAD updates/runtimes were not verified. The Autodesk DLLs and built plug-in are not committed. For a one-session check, use AutoCAD's NETLOAD on the DLL in bin; for startup loading, place the generated cadCompanion.R06B.bundle in your normal Autodesk ApplicationPlugins directory while AutoCAD is closed. Follow the installed AutoCAD trust policy. Do not keep the old R03 and replacement loaded in the same test session. To roll back, restore the old bundle/config before restarting AutoCAD. Do not copy or replay pending jobs between queue versions.
 
+## Write and verify
 
+No drawing registration. Use a saved local DWG and a new output revision. The source is not overwritten; protected folders require an explicit non-protected output folder. The host opens a disk copy; unsaved edits in another document are not part of that copy.
 
-Build from source: run Build.ps1 with -AutoCADDir pointing at your AutoCAD 2026 installation. The compiled DLL is not committed.
+```powershell
+pwsh -NoProfile -File .\Revision.ps1 -Action status
+$hash = (Get-FileHash -LiteralPath 'C:\CAD\Review.dwg').Hash
+'[{"op":"line","a":[0,0],"b":[100,0],"layer":"0"}]' | Set-Content -Encoding utf8 .\edits.json
+pwsh -NoProfile -File .\Revision.ps1 -Action plan -Source 'C:\CAD\Review.dwg' -Edits .\edits.json
+pwsh -NoProfile -File .\Revision.ps1 -Action edit -Source 'C:\CAD\Review.dwg' -Edits .\edits.json -ExpectedSha256 $hash
+pwsh -NoProfile -File .\Revision.ps1 -Action receipt -Id '<job-id>'
+```
+
+The plan does not submit to AutoCAD. A job ID is not a success receipt. Check REVISION_WRITTEN_REOPENED, revision path and source hash before relying on the output. If the reply is uncertain, reconcile the receipt and output before retrying. CCREV06BDEVSTART and CCREV06BDEVSTOP start and stop this receiver inside AutoCAD.
+
+For a scoped MCP connection, set CADCOMPANION_JOB_ROOT to a dedicated local folder and run python dotnet/cadcompanion_dotnet_mcp.py from the repository's Python environment. The .NET MCP entry point only accepts relative drawing paths under that root; cadcompanion-codex is the separate read-only DXF tool.
+
+The supported operations are typed, not raw AutoCAD commands. The tested R06B writer saved and reopened two scratch DWG revisions on AutoCAD 2026; this does not establish full Live COM parity or production readiness. AutoCAD layout dictionary enumerators are explicitly disposed after use. **This build does not include PDF plotting or the experimental plot operator.** Plot manually in AutoCAD.
+
+## ภาษาไทย
+
+ใช้กับ Codex บน Windows ที่ต่อ Live COM ไม่ได้ โดย AutoCAD ต้องเปิดและโหลดปลั๊กอินแล้ว ไม่ต้องลงทะเบียนไฟล์และไม่ทับต้นฉบับ ตรวจใบยืนยันการบันทึกและเปิดอ่านไฟล์ revision ใหม่ก่อนใช้งาน คำสั่งพล็อต PDF อัตโนมัติไม่รวมใน build นี้

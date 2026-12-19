@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" Name="cadCompanion .NET R06B" Description="Local DWG revision receiver" AppVersion="0.6.2" ProductCode="{61A1CB20-6B30-4DC8-8B76-23AE367E1A45}" UpgradeCode="{EADC2941-699F-47A2-9A46-22A52DD5FBB7}">
+  <CompanyDetails Name="cadCompanion" />
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD" SeriesMin="R25.1" SeriesMax="R25.1" />
+    <ComponentEntry AppName="cadCompanionR06B" AppType=".Net" Version="0.6.2" ModuleName="./Contents/Win64/cadCompanionDOTNET.MainContractR06BDEV.dll" LoadOnAutoCADStartup="True" LoadOnAppearance="True" />
+  </Components>
+</ApplicationPackage>
