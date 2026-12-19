@@ -7,9 +7,10 @@ Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)*
 | Branch | Antigravity · Live COM | Codex · native DWG | Codex · offline DXF | What it does |
 |---|---|---|---|---|
 | [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | ✅ | — No direct Live COM from sandbox | ✅ Read-only | Read/edit live CAD and plot via COM; inspect exported DXF separately. |
-| [dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) | — Use main for Live COM | ✅ Verified write path* | — Use main | Typed DWG edits, no file preregistration, save to a new revision; no automated PDF plotting. |
+| [dotnet · 0.8.1 RC](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet/rc-0.8.1) | Use main | ✅ .NET queue | Use main | Edit a saved DWG, save a new revision and reopen it for verification. No automated PDF plotting. |
+| [dotnet · query-dev](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet/query-dev) | Use main | ✅ Isolated test queue | Use main | Query entities, edit layers, freeze or thaw layers per viewport and preview A3 PDFs. |
 
-\* The R06B writer saved and reopened two test DWGs in AutoCAD 2026. This does not verify every operation. AutoCAD must already be open with the plug-in loaded.
+The AutoCAD 2026 GUI test plotted one disposable layout to a single landscape A3 PDF at 1:1. Other sheet sizes and batch plotting remain unverified. Build query-dev separately and never load it alongside the installed writer.
 
 > **Using Codex for native DWG editing? Use [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
 >
@@ -24,7 +25,7 @@ Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)*
 | Route | When to use it | If unavailable |
 |---|---|---|
 | Desktop MCP / Live COM | An authorized interactive Windows desktop can see the running AutoCAD instance. Use `connection_status` with a known working copy before using drawing tools. | If COM is invisible, see [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) for supported operations. A busy application should finish its current command first. |
-| [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) | For sandboxed Codex sessions that cannot reach Live COM. Use the local .NET plug-in for supported edits and save to a new DWG revision without file preregistration. | AutoCAD must already be open with the plug-in loaded. Automated PDF plotting is not included. |
+| [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) | For sandboxed Codex sessions that cannot reach Live COM. Use the local .NET plug-in for supported edits and save to a new DWG revision without file preregistration. | AutoCAD must already be open with the plug-in loaded. Automated A3 PDF previews require the separate query-dev build. |
 | Read-only DXF | Both native routes are unavailable, or inspection alone is sufficient. | Use an authorized DXF export. DWG writes and native plotting remain on hold. |
 
 Before switching, check the queue, receipts, handles and existing files. Do not submit a second write for the same work. Do not change security settings to force a connection. The .NET source lives on the separate `dotnet` branch and is not included in the stable tag.
@@ -36,12 +37,12 @@ The .NET branch ships source for a separate build; it is not part of the 1.3.0 s
 | ช่องทาง | เหมาะกับงาน | เมื่อเชื่อมต่อไม่ได้ |
 |---|---|---|
 | [Live COM ผ่าน Desktop MCP](README.th.md#live-com) | อ่าน แก้ไข และพล็อต DWG สำเนาที่ได้รับอนุญาตบน Desktop ที่เชื่อม AutoCAD ได้ | ตรวจ `connection_status` กับสำเนาที่กำหนด รอคำสั่งเดิมจบ หากมองไม่เห็น COM ดู cadCompanion .NET สำหรับงานที่รองรับ |
-| [cadCompanion .NET](README.th.md#dotnet-queue) | สำหรับ Codex ที่อยู่ใน sandbox และต่อ Live COM ไม่ได้ ส่งคำสั่งแก้ DWG ที่รองรับแล้วเซฟเป็น revision ใหม่โดยไม่ต้องลงทะเบียนไฟล์ | ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน รุ่นนี้ไม่รวมการพล็อต PDF อัตโนมัติ |
+| [cadCompanion .NET](README.th.md#dotnet-queue) | สำหรับ Codex ที่อยู่ใน sandbox และต่อ Live COM ไม่ได้ ส่งคำสั่งแก้ DWG ที่รองรับแล้วเซฟเป็น revision ใหม่โดยไม่ต้องลงทะเบียนไฟล์ | ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน การพล็อต PDF A3 อัตโนมัติอยู่ใน query-dev เท่านั้น |
 | [DXF ออฟไลน์](README.th.md#offline-dxf) | อ่าน ค้นหา และตรวจสำเนา DXF เมื่อทั้งสองช่องทางใช้ไม่ได้ | งานเขียน DWG และพล็อตจริงยังต้องรอช่องทาง Native |
 
 ก่อนเปลี่ยนช่องทาง ให้ตรวจคิว ใบรับงาน handle และไฟล์ที่สร้างไว้ ห้ามส่งงานเขียนเดิมซ้ำหรือปรับลดความปลอดภัยเพื่อเชื่อมต่อ โค้ด cadCompanion .NET อยู่บนสาขา `dotnet` แยกจากแท็กเสถียร `v1.3.0`
 
-สาขา .NET มีซอร์สให้บิลด์แยกจากรุ่นเสถียร 1.3.0 บน main: R06B ทดสอบเซฟและเปิดตรวจ DWG ใน AutoCAD 2026 ได้ 2 ไฟล์ ยังไม่ยืนยันครบทุกคำสั่ง
+รุ่น 0.8.1 RC และ query-dev ต้องบิลด์แยกกัน ห้ามโหลด Writer ทั้งสองตัวพร้อมกัน
 
 ## Connect either client · การเชื่อมต่อไคลเอนต์
 
