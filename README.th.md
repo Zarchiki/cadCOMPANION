@@ -1,6 +1,6 @@
 # cadCompanion .NET · 0.8.1 RC
 
-สนับสนุนโดยเพจ Facebook **Based on True Scale**
+สนับสนุนโดยเพจ Facebook **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)**
 
 [English](README.md) · [ติดตั้งและทดลองเขียน DWG](dotnet/README.md) · [ซอร์สและผลทดสอบ](dotnet/rc-0.8.1/README.md)
 

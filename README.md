@@ -1,6 +1,6 @@
 # cadCompanion .NET · 0.8.1 RC
 
-Supported by **Based on True Scale** (Facebook Page)
+Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)** (Facebook Page)
 
 [ภาษาไทย](README.th.md) · [Install and run a first job](dotnet/README.md) · [Source and test results](dotnet/rc-0.8.1/README.md)
 

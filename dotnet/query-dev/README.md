@@ -25,7 +25,7 @@ Send a JSON array containing one operation through the built Client/DrawingR05.p
 
 All filters are optional. Space defaults to Model or accepts a paper layout name. Layer patterns use * and ?. Type names are native RX class names. text_contains searches DBText and MText without regard to case. The XY bounding rectangle includes touching extents. Objects without extents are counted separately when filtering by rectangle. The query scans top-level objects only. Limit is 1–1000, default 200. Counts and sums include matches beyond the returned rows. Length covers lines and lightweight polylines. Area covers circles, arcs, ellipses, hatches and lightweight polylines when the API exposes it. Missing measurements are null and excluded from sums. This is a saved-file query, so unsaved changes in an editor are excluded.
 
-Supported by **Based on True Scale** (Facebook Page)
+Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)** (Facebook Page)
 
 ## Inspect layers
 
