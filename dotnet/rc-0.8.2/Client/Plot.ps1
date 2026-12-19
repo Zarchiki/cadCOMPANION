@@ -7,7 +7,7 @@ param(
  [string]$Python='python',[ValidateRange(0,180)][int]$WaitSeconds=0
 )
 $ErrorActionPreference='Stop'
-$root=Join-Path $env:LOCALAPPDATA 'cadCompanion\RevisionQueryDev'
+$root=Join-Path $env:LOCALAPPDATA 'cadCompanion\RevisionV082'
 function Require($ok,$why){if(!$ok){throw $why}}
 function HashFile($file){
  $stream=[IO.File]::Open($file,'Open','Read','ReadWrite')

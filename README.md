@@ -1,22 +1,26 @@
-# cadCOMPANION .NET
+# cadCOMPANION .NET 0.8.2 RC
 
 Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)** (Facebook Page)
 
-[ภาษาไทย](README.th.md) · [Development guide](dotnet/query-dev/README.md) · [Earlier release guide](dotnet/README.md)
+[ภาษาไทย](README.th.md) · [Build and verify](dotnet/README.md) · [Command examples](dotnet/rc-0.8.2/README.md)
 
-## Feature comparison
+Use the matching 0.8.2 RC client and writer on Windows. Open AutoCAD 2026 and run this from the installed client folder. Wait for READY before submitting work.
 
-| Feature | [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | [.NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) |
+~~~powershell
+pwsh -NoProfile -File .\DrawingR05.ps1 -Action status
+~~~
+
+Use the `RevisionV082` queue with one writer. If a receipt is missing, check the original job ID. Never replay jobs across queues. The GUI plot test covered one landscape A3 layout at 1:1. Other sizes and batch plotting remain unverified.
+
+## Choose a branch
+
+| Feature | [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | [dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) |
 |---|---|---|
-| Primary workflow | Python tools and integrated .NET RC | .NET development and testing |
-| AutoCAD connection | Live COM on an interactive desktop or the .NET queue | .NET queue without direct COM |
-| Native DWG editing | Active drawing via COM or a new revision via .NET | New revision with reopen checks |
-| Entity and layer inspection | Live drawing or saved copy | Saved copy |
-| Layer properties and viewport freeze/thaw | COM or .NET | Development build |
-| PDF plotting | Active layout via COM or A3 preview via .NET | A3 preview in the development build |
-| Read-only offline DXF | Included | Python tools also present |
-| Writer setup | RC package with verified autoload on a pilot installation | Separate build for isolated tests |
-
-**For new .NET work, use [0.8.2 RC on main](https://github.com/Zarchiki/cadCOMPANION/tree/main/dotnet).** The [dotnet branch](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet/query-dev) keeps the development build. Use one writer with its matching client and queue. Never replay an old job in another queue.
-
-The .NET PDF test covered one disposable landscape A3 layout at 1:1 in AutoCAD 2026. Batch plotting and other paper sizes remain unverified.
+| Workflow | Python / Live COM | Native .NET 0.8.2 RC |
+| Connection | Interactive desktop with AutoCAD | PowerShell client and one AutoCAD 2026 writer |
+| DWG edits | Work on the active drawing | Edit a saved drawing and reopen a new revision |
+| Entity and layer queries | Live drawing | Saved copy |
+| Layer properties and viewport freeze/thaw | Live COM | Queued edits |
+| PDF plotting | Active layout via COM | A3 preview from a staged layout |
+| Offline inspection | Read-only DXF | Use main for DXF |
+| Job recovery | Check the drawing before retrying | Look up the same job ID and verify the published file hash |

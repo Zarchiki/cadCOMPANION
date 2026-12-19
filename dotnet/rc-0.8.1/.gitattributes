@@ -1,4 +1,0 @@
-*.cs -text
-Client/*.ps1 -text
-*.xml -text
-Client/host.sha256 -text

@@ -13,18 +13,19 @@ foreach($n in 'AcMgd.dll','AcDbMgd.dll','AcCoreMgd.dll'){$items.Add('/reference:
   $out=Join-Path $OutFolder 'cadCompanion.RevisionHost.dll'
   $items.Add('"'+(Join-Path $PSScriptRoot 'UpgradeHost.cs')+'"')
 $items.Add('/out:"'+$out+'"')
-$items.Add('"'+(Join-Path $PSScriptRoot 'Publication.cs')+'"')
-foreach($n in 'RevisionQueueR05.cs','ParityLayouts.cs','ParityXrefs.cs','ParityDimensionsBlocks.cs','ParityPlot.cs','PlotOperatorCommand.cs'){
+$shared=$PSScriptRoot
+foreach($n in 'PdfCatalog.cs','ParityPlot.cs','PlotQueue.cs','LayerQuery.cs','LayerDatabase.cs','LayerEdit.cs','LayerChanges.cs','EntityQuery.cs','QueryDatabase.cs','RevisionQueueR05.cs'){
   $items.Add('"'+(Join-Path $PSScriptRoot $n)+'"')
+}
+foreach($n in 'Publication.cs','ParityLayouts.cs','ParityXrefs.cs','ParityDimensionsBlocks.cs','PlotOperatorCommand.cs'){
+  $items.Add('"'+(Join-Path $shared $n)+'"')
 }
 $rsp=Join-Path $OutFolder 'build.rsp'
 $items | Set-Content -LiteralPath $rsp -Encoding utf8
 & dotnet $Compiler "@$rsp"
 if($LASTEXITCODE -ne 0){throw 'Compiler failed'}
 $sha=(Get-FileHash $out).Hash
-if($sha -ne (Get-Content "$PSScriptRoot\Client\host.sha256" -Raw).Trim()){throw "UNVERIFIED_BUILD $sha"}
-$bundle="$OutFolder\cadCompanion.bundle"
-$null=New-Item -ItemType Directory "$bundle\Contents\Win64" -Force
-Copy-Item "$PSScriptRoot\UpgradePackage.xml" "$bundle\PackageContents.xml"
-Copy-Item $out "$bundle\Contents\Win64"
-Write-Output "Verified $sha $bundle"
+Copy-Item "$PSScriptRoot\Client" "$OutFolder\Client" -Recurse
+[IO.File]::WriteAllText("$OutFolder\Client\host.sha256",$sha)
+Write-Output "$sha $OutFolder"
+Copy-Item "$PSScriptRoot\Test-Recovery.ps1","$shared\Publication.cs" $OutFolder

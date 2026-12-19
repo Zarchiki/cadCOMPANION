@@ -17,7 +17,7 @@ public sealed partial class RevisionQueueR06B {
         pendingPlot=new PendingPlot(id,hash,doc!,DateTime.UtcNow.AddSeconds(30));
         try {
             State("PLOT_PENDING");
-            doc!.SendStringToExecute("CCDEVQUEUEPLOT ",false,false,false);
+            doc!.SendStringToExecute("CCREVQUEUEPLOT ",false,false,false);
         } catch {pendingPlot=null;throw;}
     }
     static string PlotHash(string file){
@@ -51,7 +51,7 @@ public sealed partial class RevisionQueueR06B {
         Need(!File.Exists(Path.Combine(dir,"sheet.pdf")) && !File.Exists(Path.Combine(dir,"render.pdf")),"OUTPUT_EXISTS_NO_OVERWRITE");
         return p.Clone();
     }
-    [CommandMethod("CCDEVQUEUEPLOT",CommandFlags.Modal)]
+    [CommandMethod("CCREVQUEUEPLOT",CommandFlags.Modal)]
     public static void PlotFromQueue(){
         var work=pendingPlot;
         if(work==null || busy)return;

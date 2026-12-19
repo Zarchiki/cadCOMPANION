@@ -7,7 +7,7 @@ $meta=Get-Content "$Lab\fixture.json" -Raw|ConvertFrom-Json
 $s=& $shell -Action status|ConvertFrom-Json
 $writer=Get-Process -Id $s.pid
 $mods=@($writer.Modules|Where-Object ModuleName -like 'cadCompanion*')
-Assert-Test ($s.state -eq 'READY' -and $s.pid -eq $meta.pid -and $mods.Count -eq 1 -and $mods[0].FileName -eq "$BuildDir\cadCompanion.QueryDev.dll" -and $writer.MainWindowTitle -like '*[[]shell.dwg[]]*') 'HOST'
+Assert-Test ($s.state -eq 'READY' -and $s.pid -eq $meta.pid -and $mods.Count -eq 1 -and $mods[0].FileName -eq "$BuildDir\cadCompanion.RevisionHost.dll" -and $writer.MainWindowTitle -like '*[[]shell.dwg[]]*') 'HOST'
 Assert-Test (($meta.background -band 1) -eq 0) 'NO_BACKGROUND_PLOT'
 $src="$Lab\shell.dwg"
 function Get-DrawingHash($file){

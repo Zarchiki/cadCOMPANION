@@ -1,11 +1,11 @@
 param([Parameter(Mandatory)][string]$BuildDir)
 $ErrorActionPreference='Stop'
 $client=Join-Path $BuildDir 'Client\DrawingR05.ps1'
-$sha=(Get-FileHash "$BuildDir\cadCompanion.QueryDev.dll").Hash
+$sha=(Get-FileHash "$BuildDir\cadCompanion.RevisionHost.dll").Hash
 if((Get-Content "$BuildDir\Client\host.sha256" -Raw).Trim() -ne $sha){throw 'HOST_HASH'}
 $lab=Join-Path $BuildDir ('layers-'+[guid]::NewGuid().ToString('N'))
 $env:LOCALAPPDATA=$lab
-$q="$lab\cadCompanion\RevisionQueryDev"
+$q="$lab\cadCompanion\RevisionV082"
 foreach($name in 'inbox','claimed','receipts'){$null=New-Item -ItemType Directory "$q\$name"}
 Add-Type -Path "$PSScriptRoot\LayerEdit.cs","$PSScriptRoot\LayerFixture.cs" -CompilerOptions '/nullable:enable'
 $passed=[Collections.Generic.List[string]]::new()

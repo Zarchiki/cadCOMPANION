@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" Name="cadCompanion Revision Host" AppVersion="0.8.2" ProductCode="{00EA979D-5FEF-4327-B168-7B1F95793C85}" UpgradeCode="{EADC2941-699F-47A2-9A46-22A52DD5FBB7}">
+  <CompanyDetails Name="AgentSpace"/>
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD" SeriesMin="R25.1" SeriesMax="R25.1"/>
+    <ComponentEntry AppName="cadCompanionRevisionHost" AppType=".Net" Version="0.8.2" ModuleName="./Contents/Win64/cadCompanion.RevisionHost.dll" LoadOnAutoCADStartup="True" LoadOnAppearance="True"/>
+  </Components>
+</ApplicationPackage>

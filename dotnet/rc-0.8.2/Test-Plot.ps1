@@ -1,7 +1,7 @@
 param([Parameter(Mandatory)][string]$BuildDir,[Parameter(Mandatory)][string]$Python)
 $ErrorActionPreference='Stop'
 $env:LOCALAPPDATA=(New-Item -ItemType Directory "$BuildDir\test-plot-$([guid]::NewGuid().ToString('N'))").FullName
-$root="$env:LOCALAPPDATA\cadCompanion\RevisionQueryDev"
+$root="$env:LOCALAPPDATA\cadCompanion\RevisionV082"
 $client="$BuildDir\Client\Plot.ps1"
 foreach($n in 'inbox','claimed','receipts','publication'){$null=New-Item -ItemType Directory "$root\$n"}
 function Get-Process {param($Id) [pscustomobject]@{Id=$Id;ProcessName='acad'}}
@@ -13,7 +13,7 @@ $p=& $client -Action stage -Source $source -Layout Layout1 -Media ISO_A3 |Conver
 $dir=Split-Path $p.open_copy
 $id=$p.id
 if($p.status -ne 'STAGED_NOT_SUBMITTED' -or (Sha $source) -ne (Sha $p.open_copy)){throw 'STAGE'}
-$sha=Sha "$BuildDir\cadCompanion.QueryDev.dll"
+$sha=Sha "$BuildDir\cadCompanion.RevisionHost.dll"
 JsonFile "$root\host.json" @{state='IDLE';pid=$PID;root=$root;sha=$sha;session=('a'*32);quietSamples=2;cmdactive=0;blockeditor=0;utc=[datetime]::UtcNow}
 try{& $client -Action submit -Id $id -PlanSha256 ('0'*64);throw 'accepted'}catch{if($_.Exception.Message -ne 'PLAN_CHANGED'){throw}}
 $j=& $client -Action submit -Id $id -PlanSha256 $p.plan_sha256|ConvertFrom-Json

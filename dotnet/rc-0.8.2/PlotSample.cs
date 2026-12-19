@@ -81,7 +81,7 @@ public sealed class PlotSample {
             var id=File.ReadAllText(message);
             if(!Guid.TryParseExact(id,"N",out _))throw new InvalidDataException("ID");
             var file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "cadCompanion","RevisionQueryDev","plots",id,"sheet.dwg");
+                "cadCompanion","RevisionV082","plots",id,"sheet.dwg");
             if(Hash(file)!=Hash(Path.Combine(Root,"shell.dwg")))throw new InvalidDataException("COPY");
             var dm=App.DocumentManager;
             var doc=dm.Open(file,true);

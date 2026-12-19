@@ -8,7 +8,7 @@ if(!$Fixture){
   & pwsh -NoProfile -File $PSCommandPath -Fixture $dir.FullName
   if($LASTEXITCODE){throw 'Producer failed'}
   $env:LOCALAPPDATA=$dir.FullName
-  $root=Join-Path $dir.FullName 'cadCompanion\RevisionQueryDev'
+  $root=Join-Path $dir.FullName 'cadCompanion\RevisionV082'
   $id=Get-Content (Join-Path $dir.FullName job.txt)
   Write-Output "Evidence $root job=$id"
   Add-Type -Path (Join-Path $PSScriptRoot Publication.cs)
@@ -38,7 +38,7 @@ if(!$Fixture){
   Check-Result receipt PUBLISHED_RECEIPT_RECOVERED
   # Copy only the confirmed job into a fresh synthetic queue.
   $env:LOCALAPPDATA=Join-Path $dir.FullName 'next'
-  $next=Join-Path $env:LOCALAPPDATA 'cadCompanion\RevisionQueryDev'
+  $next=Join-Path $env:LOCALAPPDATA 'cadCompanion\RevisionV082'
   foreach($name in 'inbox','claimed','receipts','publication'){
     $null=New-Item -ItemType Directory -Path "$next\$name"
   }
@@ -70,7 +70,7 @@ if(!$Fixture){
   Write-Output 'Recovered job permits new request. Invalid marker and pending job block writes.'
   return
 }
-$root=Join-Path $Fixture 'cadCompanion\RevisionQueryDev'
+$root=Join-Path $Fixture 'cadCompanion\RevisionV082'
 $null=New-Item -ItemType Directory -Path (Join-Path $root claimed) -Force
 Add-Type -Path (Join-Path $PSScriptRoot Publication.cs)
 $env:LOCALAPPDATA=$Fixture

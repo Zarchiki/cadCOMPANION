@@ -4,7 +4,7 @@ param(
  [ValidatePattern('^[a-zA-Z0-9_-]{8,64}$')][string]$Id
 )
 $ErrorActionPreference='Stop'
-$root=Join-Path $env:LOCALAPPDATA 'cadCompanion\RevisionV081'
+$root=Join-Path $env:LOCALAPPDATA 'cadCompanion\RevisionV082'
 $hp=Join-Path $root host.json
 function HostState {
   if(!(Test-Path -LiteralPath $hp)){return @{state='NOT_LOADED'}}
@@ -98,7 +98,7 @@ if($Edits){
  if(-not $body.TrimStart().StartsWith('[')){throw 'EDITS_JSON_ARRAY_REQUIRED'}
  $batch=@(ConvertFrom-Json -InputObject $body)
  if($batch.Count -lt 1 -or $batch.Count -gt 100){throw 'INVALID_BATCH_COUNT'}
- $allowed=@('line','circle','arc','polyline','text','add_layer','hatch_closed','mleader','main_dim','move','copy','rotate','scale','mirror','erase','set_layer','layout_clone','layout_rename','viewport_scale','dim_aligned','dim_chain','block_define','block_insert','block_read','block_update_attributes')
+ $allowed=@('line','circle','arc','polyline','text','add_layer','layer_update','viewport_layer','hatch_closed','mleader','main_dim','move','copy','rotate','scale','mirror','erase','set_layer','layout_clone','layout_rename','viewport_scale','dim_aligned','dim_chain','block_define','block_insert','block_read','query_entities','list_layers','block_update_attributes')
  foreach($op in $batch){if($op.op -cnotin $allowed){throw "UNSUPPORTED_OPERATION:$($op.op)"}}
 }
 $xrefMap=$null
@@ -117,8 +117,10 @@ if($dest -and $dest.FullName -imatch $protected){throw 'PROTECTED_OUTPUT_FOLDER'
 if($Action -eq 'plan'){
  [ordered]@{status='PLAN_ONLY';source=$f.FullName;source_sha256=$pin;source_registered=$false;auto_work_copy=$true;operations=@($batch|ForEach-Object{$_.op});xref_pins=if($xrefMap){$xrefMap.Count}else{0};effective_output_folder=if($dest){$dest.FullName}elseif($isProtected){$null}else{$f.Directory.FullName};requires_output_folder=$isProtected -and !$dest;native=(HostState).state;writes=$false}|ConvertTo-Json -Depth 5; return
 }
-if($Action -eq 'edit' -and @($batch|Where-Object op -eq 'block_read').Count){throw 'USE_INSPECT_FOR_BLOCK_READ'}
-if($Action -eq 'inspect' -and @($batch|Where-Object op -ne 'block_read').Count){throw 'INSPECT_ONLY_ACCEPTS_BLOCK_READ'}
+if($Action -eq 'edit' -and @($batch|Where-Object op -In 'block_read','query_entities','list_layers').Count){throw 'USE_INSPECT_FOR_READ_QUERY'}
+if($Action -eq 'inspect' -and @($batch|Where-Object op -NotIn 'block_read','query_entities','list_layers').Count){throw 'UNSUPPORTED_READ_QUERY'}
+if(@($batch|Where-Object op -eq 'list_layers').Count -and $batch.Count -ne 1){throw 'SINGLE_LAYER_QUERY_REQUIRED'}
+if(@($batch|Where-Object op -eq 'query_entities').Count -and $batch.Count -ne 1){throw 'SINGLE_ENTITY_QUERY_REQUIRED'}
 if($Action -eq 'edit' -and (!$Edits -or !$ExpectedSha256)){throw 'REVIEW_PLAN_THEN_PROVIDE_EDITS_AND_EXPECTED_SHA256'}
 if($Action -eq 'edit' -and $isProtected -and !$dest){throw 'SELECT_EXISTING_NONPROTECTED_OUTPUT_FOLDER'}
 $h=HostState
@@ -130,11 +132,13 @@ if(!(Test-Path -LiteralPath $inbox) -or !(Test-Path -LiteralPath $claims) -or !(
 $guard=Join-Path $root 'client-enqueue.lock'
 $lock=[IO.File]::Open($guard,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 try {
+  . "$PSScriptRoot\PlotGuard.ps1"
   $blocked='JOB_PENDING_OR_UNRESOLVED_NO_JOB_SENT'
   if(@(Get-ChildItem -LiteralPath $inbox -Force -Filter '*.json').Count){throw $blocked}
   foreach($prior in Get-ChildItem -LiteralPath $claims -Force -Filter '*.json'){
     $key=$prior.BaseName
     if($prior.PSIsContainer -or $key -notmatch '^[a-zA-Z0-9_-]{8,64}$'){throw $blocked}
+    if(Test-PlotClaim $root $prior){continue}
     $path=Join-Path $receipts $prior.Name
     if(Test-Path -LiteralPath $path -PathType Leaf){
       $priorReply=Get-Content -LiteralPath (LocalPlain $path $false).FullName -Raw|ConvertFrom-Json
@@ -162,4 +166,3 @@ try {
   [IO.File]::Move($tmp,(Join-Path $inbox "$jid.json"))
   [ordered]@{status='QUEUED_NOT_EXECUTED';id=$jid;source_sha256=$pin;host_pid=$h.pid}|ConvertTo-Json -Compress
 }finally{$lock.Dispose()}
-

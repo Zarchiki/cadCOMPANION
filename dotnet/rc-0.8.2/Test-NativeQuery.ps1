@@ -3,10 +3,14 @@ $ErrorActionPreference='Stop'
 $expected='6689EA305FDBBB5311377B2A7BB5B7193F565048B80637510DC24C0441D32955'
 if((Get-FileHash -LiteralPath $Fixture).Hash -ne $expected){throw 'DISPOSABLE_CIRCLE_REQUIRED'}
 $client=Join-Path $BuildDir 'Client\DrawingR05.ps1'
-$dll=(Resolve-Path "$BuildDir\cadCompanion.QueryDev.dll").Path
+$dll=(Resolve-Path "$BuildDir\cadCompanion.RevisionHost.dll").Path
 $sha=(Get-FileHash $dll).Hash
 if($sha -ne (Get-Content "$BuildDir\Client\host.sha256" -Raw).Trim()){throw 'PAIR'}
-$state=& $client -Action status|ConvertFrom-Json
+$readyUntil=[datetime]::UtcNow.AddSeconds(20)
+do{
+ Start-Sleep -Milliseconds 400
+ $state=& $client -Action status|ConvertFrom-Json
+}until($state.state -eq 'READY' -or [datetime]::UtcNow -ge $readyUntil)
 if($state.state -ne 'READY'){throw 'DEV_HOST_NOT_READY_NO_JOB_SENT'}
 $cad=@(Get-Process -Name acad)
 if($cad.Count -ne 1 -or $cad[0].Id -ne $state.pid){throw 'HOST_MISMATCH'}

@@ -6,7 +6,7 @@ $meta=Get-Content "$lab\fixture.json" -Raw|ConvertFrom-Json
 $original=(Get-FileHash -LiteralPath $Fixture).Hash
 if($original -ne $meta.sha -or (Split-Path $Fixture -Leaf) -ne 'vp-fixture.dwg' -or $meta.handles.Count -ne 2 -or $meta.handles[0] -eq $meta.handles[1]){throw 'WRONG_FIXTURE'}
 $state=& $client -Action status|ConvertFrom-Json
-$dll=(Resolve-Path "$BuildDir\cadCompanion.QueryDev.dll").Path
+$dll=(Resolve-Path "$BuildDir\cadCompanion.RevisionHost.dll").Path
 $mods=@((Get-Process -Id $state.pid).Modules|Where-Object ModuleName -match 'cadCompanion')
 if($state.pid -ne $meta.pid -or $mods.Count -ne 1 -or $mods[0].FileName -ne $dll -or (Get-FileHash $dll).Hash -ne (Get-Content "$BuildDir\Client\host.sha256" -Raw).Trim()){throw 'HOST'}
 $out=(New-Item -ItemType Directory "$lab\out").FullName

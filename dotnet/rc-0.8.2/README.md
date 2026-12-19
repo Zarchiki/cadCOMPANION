@@ -1,8 +1,6 @@
-# Entity query · development only
+# cadCOMPANION .NET 0.8.2 RC · operations and tests
 
-Based on dotnet 32f2023. This candidate uses RevisionQueryDev and a separate Client. Keep the installed writer unchanged. No autoload bundle is produced. Do not load alongside a production writer.
-
-From this directory in PowerShell 7 on Windows with the [0.8.1 build requirements](../README.md):
+See the [build and package guide](../README.md) for the RC pilot results and limits. Use the matching client with one writer on RevisionV082. The older DEV test results below describe the predecessor build.
 
 ~~~powershell
 pwsh -NoProfile -File Build.ps1 -AutoCADRoot 'C:\Program Files\Autodesk\AutoCAD 2026'
@@ -31,7 +29,7 @@ Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)*
 
 Use one operation per inspect request. For example, use `[{"op":"list_layers","pattern":["0","A-*"],"limit":100}]`. The optional viewport_handle is a hexadecimal handle of a paper viewport. The list_layers result distinguishes global frozen from viewport_frozen. Without a viewport, viewport_frozen is null. The color index alone does not describe RGB true color. The query never changes layer properties.
 
-## DEV validation
+## Prior DEV validation
 
 AutoCAD 2026 GUI on a disposable millimetre drawing returned one AcDbCircle in Model (handle 80, bounds 453/323/487/357, area 907.9203) and zero matching circles in Layout1. Layer 0 was current, on and plottable. All three inspections returned write_performed=false. SHA-256 and file count stayed unchanged. The GUI exited with code 0. Text filters have synthetic coverage only. No production deployment.
 
@@ -54,9 +52,9 @@ LayerSample.cs is a separate test command excluded from the writer build. Compil
 
 The AutoCAD 2026 GUI run verified two saved revisions, four independent layer inspections, and two rejected requests. Freezing and thawing one viewport left the other unchanged. Wrong layout and current-layer freeze returned HOLD. The original fixture hash stayed unchanged. Both GUI processes exited with code 0. Wildcard batch edits, viewport reset and arbitrary layer creation through layer_update are outside this test.
 
-### Native A3 PDF preview (DEV only)
+### Native A3 PDF preview (RC preview)
 
-Use an isolated AutoCAD 2026 GUI session with one matching QueryDev writer. Use only a disposable, saved, self-contained drawing. Relative references are not staged. The active paper layout must already match the requested device, canonical A3 medium, orientation, plot style and 1:1 scale with foreground plotting enabled. The client does not change preferences. Use PowerShell 7 from the build directory and a Python interpreter with pypdf, pypdfium2 and Pillow.
+Use an isolated AutoCAD 2026 GUI session with one matching 0.8.2 RC writer. Use only a disposable, saved, self-contained drawing. Relative references are not staged. The active paper layout must already match the requested device, canonical A3 medium, orientation, plot style and 1:1 scale with foreground plotting enabled. The client does not change preferences. Use PowerShell 7 from the build directory and a Python interpreter with pypdf, pypdfium2 and Pillow.
 
 ```powershell
 $plan = & ./Client/Plot.ps1 -Action stage -Source $fixture -Layout Layout1 -Media 'ISO_A3_(297.00_x_420.00_MM)' | ConvertFrom-Json
@@ -67,7 +65,7 @@ $plan | Format-List
 & ./Client/Plot.ps1 -Action receipt -Id $plan.id -WaitSeconds 60 -Python $python
 ```
 
-Keep the ID. On timeout repeat only the receipt command. Keep the evidence under %LOCALAPPDATA%\cadCompanion\RevisionQueryDev including plots\<id>\sheet.pdf. Publication and page QA are separate. Both clients check previous plot claims against publication evidence before enqueueing. A missing receipt can be reconciled from matching evidence. Changed bytes block further submissions. No status authorizes automatic replay or release.
+Keep the ID. On timeout repeat only the receipt command. Keep the evidence under %LOCALAPPDATA%\cadCompanion\RevisionV082 including plots\<id>\sheet.pdf. Publication and page QA are separate. Both clients check previous plot claims against publication evidence before enqueueing. A missing receipt can be reconciled from matching evidence. Changed bytes block further submissions. No status authorizes automatic replay or release.
 
 Run Test-Plot.ps1 -BuildDir $dir -Python $python from the source directory for synthetic checks. Test-NativePlot.ps1 requires a separately prepared GUI fixture and PlotSample helper, excluded from the writer. The GUI trial produced one landscape A3 page. Autodesk emitted duplicate /PageMode entries, so readback reports PDF_QA_WARNING and release=false. Inspect the render manually. The fixture footer position was adjusted after this trial. The subsequent GUI run verified the revised footer. Cross-job queue checks remain simulation-only.
 

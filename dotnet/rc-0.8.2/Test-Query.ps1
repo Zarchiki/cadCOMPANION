@@ -1,11 +1,11 @@
 param([Parameter(Mandatory)][string]$BuildDir)
 $ErrorActionPreference='Stop'
 $client=Join-Path $BuildDir 'Client\DrawingR05.ps1'
-$sha=(Get-FileHash "$BuildDir\cadCompanion.QueryDev.dll").Hash
+$sha=(Get-FileHash "$BuildDir\cadCompanion.RevisionHost.dll").Hash
 if((Get-Content "$BuildDir\Client\host.sha256" -Raw).Trim() -ne $sha){throw 'HOST_HASH'}
 $lab=Join-Path $BuildDir ('test-'+[guid]::NewGuid().ToString('N'))
 $env:LOCALAPPDATA=$lab
-$q="$lab\cadCompanion\RevisionQueryDev"
+$q="$lab\cadCompanion\RevisionV082"
 foreach($name in 'inbox','claimed','receipts'){$null=New-Item -Type Directory "$q\$name"}
 Add-Type -Path "$PSScriptRoot\LayerQuery.cs","$PSScriptRoot\EntityQuery.cs","$PSScriptRoot\QueryFixture.cs" -CompilerOptions '/nullable:enable'
 function Check($pass,$reason){if(!$pass){throw $reason}}
