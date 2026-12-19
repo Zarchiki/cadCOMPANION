@@ -2,15 +2,22 @@
 
 สนับสนุนโดยเพจ Facebook **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)**
 
-## เลือกวิธีทำงาน
+## เปรียบเทียบฟีเจอร์
 
-| Branch / build | Antigravity · Live COM | Codex · แก้ DWG ใน AutoCAD | Codex · DXF ออฟไลน์ | ฟีเจอร์หลัก |
-|---|---|---|---|---|
-| [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | ✅ | — ต่อ Live COM ตรงจาก sandbox ไม่ได้ | ✅ อ่านอย่างเดียว | อ่าน แก้แบบ และพล็อตผ่าน COM; ตรวจ DXF แยกแบบออฟไลน์ |
-| [dotnet · 0.8.1 RC](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet/rc-0.8.1) | ใช้ main | ✅ คิว .NET | ใช้ main | แก้ DWG ที่บันทึกแล้ว สร้าง revision ใหม่และเปิดตรวจ ไม่รวมการพล็อต PDF อัตโนมัติ |
-| [main · .NET 0.8.2 RC](dotnet/rc-0.8.2/README.md) | ใช้ main | ✅ คิวทดสอบแยก | ใช้ main | บันทึก DWG เป็น revision ใหม่ ค้นหาวัตถุ แก้ Layer และ Freeze/Thaw ราย Viewport ทดลองพล็อต PDF A3 |
+| ฟีเจอร์ | [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | [.NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet) |
+|---|---|---|
+| เหมาะกับ | ใช้งาน Python และ .NET รุ่น RC ที่รวมไว้แล้ว | พัฒนาและทดสอบ .NET |
+| เชื่อมต่อ AutoCAD | Live COM บนเดสก์ท็อป หรือคิว .NET | คิว .NET โดยไม่ต้องต่อ COM โดยตรง |
+| แก้ DWG | แก้แบบที่เปิดอยู่ผ่าน COM หรือสร้าง revision ใหม่ผ่าน .NET | สร้าง revision ใหม่และเปิดตรวจ |
+| ตรวจวัตถุและ Layer | แบบที่เปิดอยู่หรือสำเนาที่บันทึกแล้ว | สำเนาที่บันทึกแล้ว |
+| แก้ Layer และ Freeze/Thaw ราย Viewport | ผ่าน COM หรือ .NET | รองรับในชุดพัฒนา |
+| พล็อต PDF | Layout ที่เปิดอยู่ผ่าน COM หรือทดลองพล็อต A3 ผ่าน .NET | ทดลองพล็อต A3 ในชุดพัฒนา |
+| อ่าน DXF ออฟไลน์ | มีเครื่องมือ Python | มีเครื่องมือ Python เช่นกัน |
+| การติดตั้ง Writer | แพ็กเกจ RC ผ่านการทดสอบโหลดอัตโนมัติบนเครื่องทดลอง | บิลด์แยกสำหรับทดสอบ |
 
-ทดสอบ 0.8.2 RC ใน AutoCAD 2026 ด้วยแบบทดลองหนึ่ง Layout ได้ PDF A3 แนวนอนหนึ่งหน้า มาตราส่วนพล็อต 1:1 ยังไม่ได้ยืนยันการพล็อตหลาย Layout หรือกระดาษขนาดอื่น ต้องบิลด์ RC แยกและห้ามโหลดพร้อม Writer ที่ใช้งานอยู่
+**งาน .NET ใหม่ให้ใช้ [0.8.2 RC บน main](https://github.com/Zarchiki/cadCOMPANION/tree/main/dotnet)** ส่วน [branch dotnet](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet/query-dev) เก็บชุดพัฒนา ใช้ Writer ครั้งละตัวกับ Client และคิวที่ตรงรุ่น ห้ามส่งงานเก่าซ้ำข้ามคิว
+
+การทดสอบ PDF ผ่าน .NET บน AutoCAD 2026 ครอบคลุมแบบทดลอง A3 แนวนอนหนึ่ง Layout ที่ 1:1 ยังไม่ได้ยืนยันการพล็อตหลาย Layout หรือกระดาษขนาดอื่น
 
 > **Using Codex for native DWG editing? Use [cadCompanion .NET](dotnet/README.md).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
 >
@@ -58,7 +65,7 @@
 
 ## วิธี 2 ใช้ cadCompanion .NET
 
-เหมาะกับ Codex ที่รันใน sandbox และต่อ Live COM โดยตรงไม่ได้ ให้ปลั๊กอินทำงานภายใน AutoCAD 2026 และรับงานผ่านคิวไฟล์ในเครื่อง ไม่ต้องลงทะเบียน DWG ล่วงหน้า ใช้คำสั่งแก้แบบที่รองรับและเซฟเป็น revision ใหม่ ไม่ทับต้นฉบับ ส่วน .NET บิลด์แยกจากรุ่นเสถียร 1.3.0 บน main โดย 0.8.1 RC ไม่รวมการพล็อต PDF อัตโนมัติ
+เหมาะกับ Codex ที่รันใน sandbox และต่อ Live COM โดยตรงไม่ได้ ให้ปลั๊กอินทำงานภายใน AutoCAD 2026 และรับงานผ่านคิวไฟล์ในเครื่อง ไม่ต้องลงทะเบียน DWG ล่วงหน้า ใช้คำสั่งแก้แบบที่รองรับและเซฟเป็น revision ใหม่ ไม่ทับต้นฉบับ ส่วน .NET บิลด์แยกจากรุ่นเสถียร 1.3.0 บน main
 
 เปิด [คู่มือ cadCompanion .NET](dotnet/README.md) เพื่อดูวิธีบิลด์ โหลดปลั๊กอิน และส่งงาน AutoCAD ต้องเปิดอยู่ก่อน ไม่ต้องลดข้อกำหนดความปลอดภัยเพื่อเชื่อมต่อ
 
