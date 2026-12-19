@@ -325,12 +325,17 @@ public sealed partial class RevisionQueueR06B : IExtensionApplication {
         }
         if(op=="inspect_copy"){
           var answers=new System.Collections.Generic.List<object>();
-          object? queryResult=null;
+          object? queryResult=null,layerResult=null;
           if(j.TryGetProperty("edits",out var queries)){
             var qs=queries.EnumerateArray().ToArray();Need(qs.Length<=50,"TOO_MANY_READ_QUERIES");
             using var read=db.TransactionManager.StartOpenCloseTransaction();
             var ms=Model(db,read,OpenMode.ForRead);
             foreach(var query in qs){
+              if(query.GetProperty("op").GetString()=="list_layers"){
+                Need(qs.Length==1,"SINGLE_LAYER_QUERY_REQUIRED");
+                layerResult=LayerDatabase.Read(db,read,query);
+                continue;
+              }
               if(query.GetProperty("op").GetString()=="query_entities"){
                 Need(qs.Length==1,"SINGLE_ENTITY_QUERY_REQUIRED");
                 queryResult=QueryDatabase.Read(db,read,query);
@@ -342,7 +347,7 @@ public sealed partial class RevisionQueueR06B : IExtensionApplication {
             }
           }
           Need(Hash(input)==pin,"SOURCE_DRIFT_AFTER_INSPECT");
-          Write(done,new{query_entities=queryResult,status="SAVED_COPY_INSPECTED",id,source=input,source_sha256=pin,units,layouts,layout_details=layoutInfo,xref_path_declarations=xrefs,block_inspections=answers,model_entities=entityCount,pid=Environment.ProcessId,write_performed=false,title_and_plot_verified=false});
+          Write(done,new{list_layers=layerResult,query_entities=queryResult,status="SAVED_COPY_INSPECTED",id,source=input,source_sha256=pin,units,layouts,layout_details=layoutInfo,xref_path_declarations=xrefs,block_inspections=answers,model_entities=entityCount,pid=Environment.ProcessId,write_performed=false,title_and_plot_verified=false});
           return;
         }
         var sourceDir=Path.GetDirectoryName(input)!;
@@ -355,7 +360,7 @@ public sealed partial class RevisionQueueR06B : IExtensionApplication {
         var outputDir=Path.GetDirectoryName(output)!;
         var deps=ParityXrefs.Verify(db,sourceDir,outputDir,stage,depsPin);
         var tmp=Path.Combine(outputDir,".cadcompanion-"+Guid.NewGuid().ToString("N")+".dwg");
-        Need(ops.All(o=>o.GetProperty("op").GetString() is not ("block_read" or "query_entities")),"USE_READ_ONLY_INSPECTION_FOR_BLOCK_READ");
+        Need(ops.All(o=>o.GetProperty("op").GetString() is not ("block_read" or "query_entities" or "list_layers")),"USE_READ_ONLY_INSPECTION_FOR_BLOCK_READ");
         // Layout changes execute first, in the order given, then one model-space transaction.
         foreach(var op2 in ops.Where(x=>ParityLayouts.IsLayout(x.GetProperty("op").GetString()??"")))ParityLayouts.Apply(db,op2);
         var modelOps=ops.Where(x=>!ParityLayouts.IsLayout(x.GetProperty("op").GetString()??"")).ToArray();

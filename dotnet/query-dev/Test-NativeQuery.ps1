@@ -15,9 +15,13 @@ if($mods.Count -ne 1 -or $mods[0].FileName -ne $dll){throw 'WRITER_MISMATCH'}
 $lab=(New-Item -Type Directory "$BuildDir\native-$([guid]::NewGuid().ToString('N'))").FullName
 $src="$lab\copy.dwg"
 Copy-Item -LiteralPath $Fixture -Destination $src
-foreach($space in 'Model','Layout1'){
+foreach($space in 'Model','Layout1','Layers'){
  $op="$lab\$space.json"
+ if($space -eq 'Layers'){
+   '[{"op":"list_layers","pattern":"0"}]'|Set-Content $op
+ }else{
  @(@{op='query_entities';space=$space;object_types=@('AcDbCircle');bbox=@(450,320,490,360)})|ConvertTo-Json -AsArray -Depth 6|Set-Content $op
+ }
  $j=& $client -Action inspect -Source $src -ExpectedSha256 $expected -Edits $op|ConvertFrom-Json
  $j|ConvertTo-Json|Set-Content "$lab\$space-job.json"
  if($j.status -ne 'QUEUED_NOT_EXECUTED' -or $j.host_pid -ne $state.pid){throw 'SUBMIT'}
@@ -28,9 +32,11 @@ foreach($space in 'Model','Layout1'){
  }while($r.reason -eq 'PUBLICATION_EVIDENCE_MISSING' -and [datetime]::UtcNow -lt $until)
  $r|ConvertTo-Json -Depth 20|Set-Content "$lab\$space-result.json"
  $answer=$r.query_entities
- if($r.status -ne 'SAVED_COPY_INSPECTED' -or $r.id -ne $j.id -or $r.pid -ne $state.pid -or $r.source -ne $src -or $r.source_sha256 -ne $expected -or $r.write_performed -ne $false -or $answer.space -ne $space){throw 'UNCONFIRMED'}
+ if($r.status -ne 'SAVED_COPY_INSPECTED' -or $r.id -ne $j.id -or $r.pid -ne $state.pid -or $r.source -ne $src -or $r.source_sha256 -ne $expected -or $r.write_performed -ne $false -or ($space -ne 'Layers' -and $answer.space -ne $space)){throw 'UNCONFIRMED'}
  if($space -eq 'Model'){
    if($answer.matched_count -ne 1 -or $answer.entities[0].handle -ne '80' -or [math]::Abs($answer.total_area-([math]::PI*289)) -gt 0.001){throw 'CIRCLE'}
+ }elseif($space -eq 'Layers'){
+   if($r.list_layers.matched_count -ne 1 -or $r.list_layers.layers[0].name -ne '0'){throw 'LAYER_ZERO'}
  }elseif($answer.matched_count -ne 0){throw 'LAYOUT'}
  if((Get-FileHash $src).Hash -ne $expected -or @(Get-ChildItem $lab -Filter '*.dwg').Count -ne 1){throw 'DRIFT'}
 }

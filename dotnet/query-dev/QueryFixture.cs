@@ -1,5 +1,14 @@
 using System.Text.Json;
 public static class QueryFixture {
+ public static string Layers(string json) {
+  using var doc=JsonDocument.Parse(json);
+  var query=new LayerQuery(doc.RootElement);
+  return JsonSerializer.Serialize(query.Collect(new LayerQuery.Row[]{
+    new("1","0",true,true,false,false,true,7,"Continuous",-3,false,query.Viewport!=null?false:null),
+    new("2","A-WALL",false,true,false,true,true,3,"Continuous",25,false,query.Viewport!=null?true:null),
+    new("3","A-DEF",false,false,true,false,false,4,"Hidden",18,false,query.Viewport!=null?false:null)
+  }));
+ }
  public static string Run(string json) {
   using var doc=JsonDocument.Parse(json);
   var query=new EntityQuery(doc.RootElement);

@@ -98,7 +98,7 @@ if($Edits){
  if(-not $body.TrimStart().StartsWith('[')){throw 'EDITS_JSON_ARRAY_REQUIRED'}
  $batch=@(ConvertFrom-Json -InputObject $body)
  if($batch.Count -lt 1 -or $batch.Count -gt 100){throw 'INVALID_BATCH_COUNT'}
- $allowed=@('line','circle','arc','polyline','text','add_layer','hatch_closed','mleader','main_dim','move','copy','rotate','scale','mirror','erase','set_layer','layout_clone','layout_rename','viewport_scale','dim_aligned','dim_chain','block_define','block_insert','block_read','query_entities','block_update_attributes')
+ $allowed=@('line','circle','arc','polyline','text','add_layer','hatch_closed','mleader','main_dim','move','copy','rotate','scale','mirror','erase','set_layer','layout_clone','layout_rename','viewport_scale','dim_aligned','dim_chain','block_define','block_insert','block_read','query_entities','list_layers','block_update_attributes')
  foreach($op in $batch){if($op.op -cnotin $allowed){throw "UNSUPPORTED_OPERATION:$($op.op)"}}
 }
 $xrefMap=$null
@@ -117,8 +117,9 @@ if($dest -and $dest.FullName -imatch $protected){throw 'PROTECTED_OUTPUT_FOLDER'
 if($Action -eq 'plan'){
  [ordered]@{status='PLAN_ONLY';source=$f.FullName;source_sha256=$pin;source_registered=$false;auto_work_copy=$true;operations=@($batch|ForEach-Object{$_.op});xref_pins=if($xrefMap){$xrefMap.Count}else{0};effective_output_folder=if($dest){$dest.FullName}elseif($isProtected){$null}else{$f.Directory.FullName};requires_output_folder=$isProtected -and !$dest;native=(HostState).state;writes=$false}|ConvertTo-Json -Depth 5; return
 }
-if($Action -eq 'edit' -and @($batch|Where-Object op -In 'block_read','query_entities').Count){throw 'USE_INSPECT_FOR_READ_QUERY'}
-if($Action -eq 'inspect' -and @($batch|Where-Object op -NotIn 'block_read','query_entities').Count){throw 'UNSUPPORTED_READ_QUERY'}
+if($Action -eq 'edit' -and @($batch|Where-Object op -In 'block_read','query_entities','list_layers').Count){throw 'USE_INSPECT_FOR_READ_QUERY'}
+if($Action -eq 'inspect' -and @($batch|Where-Object op -NotIn 'block_read','query_entities','list_layers').Count){throw 'UNSUPPORTED_READ_QUERY'}
+if(@($batch|Where-Object op -eq 'list_layers').Count -and $batch.Count -ne 1){throw 'SINGLE_LAYER_QUERY_REQUIRED'}
 if(@($batch|Where-Object op -eq 'query_entities').Count -and $batch.Count -ne 1){throw 'SINGLE_ENTITY_QUERY_REQUIRED'}
 if($Action -eq 'edit' -and (!$Edits -or !$ExpectedSha256)){throw 'REVIEW_PLAN_THEN_PROVIDE_EDITS_AND_EXPECTED_SHA256'}
 if($Action -eq 'edit' -and $isProtected -and !$dest){throw 'SELECT_EXISTING_NONPROTECTED_OUTPUT_FOLDER'}
