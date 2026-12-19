@@ -1,5 +1,7 @@
 # cadCompanion .NET · 0.8.1 RC
 
+สนับสนุนโดยเพจ Facebook **Based on True Scale**
+
 [English](README.md) · [ติดตั้งและทดลองเขียน DWG](dotnet/README.md) · [ซอร์สและผลทดสอบ](dotnet/rc-0.8.1/README.md)
 
 ใช้ branch **dotnet** เมื่อต้องการสร้าง DWG ฉบับแก้ไขจากแบบที่บันทึกลงเครื่องแล้วและใช้หน่วยมิลลิเมตร Shell Client ส่งรายการแก้ไขให้ Writer ที่ทำงานใน AutoCAD 2026 บน Windows จากนั้น Writer บันทึกเป็นไฟล์ใหม่และเปิดกลับเพื่อตรวจผล ต้นฉบับยังอยู่ที่เดิม ไม่ต้องลงทะเบียนแบบหรือต่อ COM โดยตรง

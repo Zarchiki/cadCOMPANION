@@ -1,5 +1,7 @@
 # cadCompanion .NET · 0.8.1 RC
 
+Supported by **Based on True Scale** (Facebook Page)
+
 [ภาษาไทย](README.th.md) · [Install and run a first job](dotnet/README.md) · [Source and test results](dotnet/rc-0.8.1/README.md)
 
 Use the **dotnet** branch to create a new DWG revision from a saved, local drawing in millimetres. The PowerShell client sends structured edits to a writer running inside AutoCAD 2026 on Windows. The writer saves a separate file and opens it again to check the changes. No drawing registration or direct COM connection is required.
