@@ -35,6 +35,38 @@ if(!$Fixture){
     Check-Result edit HOLD
   }finally{[IO.File]::WriteAllBytes($result,$original)}
   Check-Result receipt PUBLISHED_RECEIPT_RECOVERED
+  # Copy only the confirmed job into a fresh synthetic queue.
+  $env:LOCALAPPDATA=Join-Path $dir.FullName 'next'
+  $next=Join-Path $env:LOCALAPPDATA 'cadCompanion\RevisionV081'
+  foreach($name in 'inbox','claimed','receipts','publication'){
+    $null=New-Item -ItemType Directory -Path "$next\$name"
+  }
+  foreach($item in "claimed\$id.json","publication\$id.json","publication\$id.moved"){
+    Copy-Item "$root\$item" "$next\$item"
+  }
+  function Get-Process {param($Id) [pscustomobject]@{ProcessName='acad';Id=$Id}}
+  $heartbeat=Get-Content "$root\host.json" -Raw|ConvertFrom-Json
+  $heartbeat.root=$next
+  $heartbeat.pid=$PID
+  $heartbeat.utc=[datetime]::UtcNow
+  $heartbeat|ConvertTo-Json|Set-Content "$next\host.json"
+  $source=Join-Path $dir.FullName sample.dwg
+  [IO.File]::WriteAllText("$next\ops.json",'[{"op":"circle","center":[2,3],"radius":7}]')
+  $params=@{Source=$source;OutputFolder=$next;Edits="$next\ops.json";ExpectedSha256=(Get-FileHash $source).Hash}
+  function Expect-Blocked {
+    try {& $launcher -Action edit @params;throw 'Unexpected enqueue'}
+    catch {if($_.Exception.Message -ne 'JOB_PENDING_OR_UNRESOLVED_NO_JOB_SENT'){throw}}
+  }
+  $marker="$next\publication\$id.moved"
+  [IO.File]::WriteAllText($marker,'invalid')
+  Expect-Blocked
+  Copy-Item "$root\publication\$id.moved" $marker -Force
+  $newJob=& $launcher -Action edit @params|ConvertFrom-Json
+  if($newJob.status -ne 'QUEUED_NOT_EXECUTED' -or $newJob.id -eq $id -or
+     !(Test-Path "$next\inbox\$($newJob.id).json")){throw 'Recovered job blocked new request'}
+  Expect-Blocked
+  if(@(Get-ChildItem "$next\inbox").Count -ne 1 -or (Get-ChildItem "$next\receipts")){throw 'Unexpected queue mutation'}
+  Write-Output 'Recovered job permits new request. Invalid marker and pending job block writes.'
   return
 }
 $root=Join-Path $Fixture 'cadCompanion\RevisionV081'

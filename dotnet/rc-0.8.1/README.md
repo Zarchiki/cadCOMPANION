@@ -9,6 +9,7 @@ Use PowerShell 7 on Windows with AutoCAD 2026, .NET SDK 9.0.321 and Microsoft.NE
 ~~~powershell
 pwsh -NoProfile -File Build.ps1 -AutoCADRoot 'C:\Program Files\Autodesk\AutoCAD 2026'
 pwsh -NoProfile -File Test-Recovery.ps1
+pwsh -NoProfile -File Test-Exit.ps1
 pwsh -NoProfile -File Client\DrawingR05.ps1 -Action status
 ~~~
 
@@ -18,4 +19,8 @@ The recovery test uses a synthetic queue across PowerShell processes. Status rea
 
 ## Pilot scope
 
-AutoCAD 2026 loaded one writer at startup. The Shell Client planned and submitted a disposable circle, then verified SaveAs, entity readback and an unchanged source hash. An existing ID is lookup-only. Use DrawingR05.ps1 -Action receipt -Id ID for recovery. Missing or conflicting evidence requires investigation. The real GUI pilot did not exercise restart during receipt loss or native receipt denial. Plotting and drawing quality are outside this acceptance test.
+AutoCAD 2026 loaded one writer at startup. A disposable circle passed SaveAs and entity readback. A test directory at one job's receipt path prevented both final receipt writes. After a GUI restart, the Shell Client recovered that job by ID. The sole revision retained its hash and timestamp, and the source hash stayed unchanged. Plotting and drawing quality are outside this test.
+
+An existing ID is lookup-only. Use DrawingR05.ps1 -Action receipt -Id ID for recovery. Before accepting new work, the client reconciles missing receipts against the claim, journal, move marker and revision. Conflicting or incomplete publication evidence blocks submission. No replacement receipt is created.
+
+The original GUI exit code was unavailable. Watch-ProcessExit.ps1 now retains the process handle before waiting and returns no result on timeout. Test-Exit.ps1 checks attached PowerShell processes with zero and nonzero exits. The corrected observer has not yet measured a GUI exit.

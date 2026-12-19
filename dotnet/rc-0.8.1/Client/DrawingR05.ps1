@@ -130,7 +130,25 @@ if(!(Test-Path -LiteralPath $inbox) -or !(Test-Path -LiteralPath $claims) -or !(
 $guard=Join-Path $root 'client-enqueue.lock'
 $lock=[IO.File]::Open($guard,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 try {
-  if(@(Get-ChildItem -LiteralPath $inbox -Filter '*.json').Count -or @(Get-ChildItem -LiteralPath $claims -Filter '*.json'|Where-Object{!(Test-Path -LiteralPath (Join-Path $receipts $_.Name))}).Count){throw 'JOB_PENDING_OR_UNRESOLVED_NO_JOB_SENT'}
+  $blocked='JOB_PENDING_OR_UNRESOLVED_NO_JOB_SENT'
+  if(@(Get-ChildItem -LiteralPath $inbox -Force -Filter '*.json').Count){throw $blocked}
+  foreach($prior in Get-ChildItem -LiteralPath $claims -Force -Filter '*.json'){
+    $key=$prior.BaseName
+    if($prior.PSIsContainer -or $key -notmatch '^[a-zA-Z0-9_-]{8,64}$'){throw $blocked}
+    $path=Join-Path $receipts $prior.Name
+    if(Test-Path -LiteralPath $path -PathType Leaf){
+      $priorReply=Get-Content -LiteralPath (LocalPlain $path $false).FullName -Raw|ConvertFrom-Json
+      if($priorReply.id -cne $key){throw $blocked}
+      if($priorReply.status -in 'REVISION_WRITTEN_REOPENED','SAVED_COPY_INSPECTED'){continue}
+      if($priorReply.status -eq 'HOLD' -and !$priorReply.revision -and
+         !(Test-Path -LiteralPath "$root\publication\$key.json") -and
+         !(Test-Path -LiteralPath "$root\publication\$key.moved")){continue}
+      if($priorReply.status -ne 'PUBLISHED_RECEIPT_ERROR'){throw $blocked}
+    }
+    # Reconcile under the enqueue lock. Never rewrite the old claim or receipt.
+    $proof=Read-RevisionEvidence $key
+    if($proof.status -notin 'PUBLISHED_RECEIPT_RECOVERED','REVISION_WRITTEN_REOPENED'){throw $blocked}
+  }
   $jid=[Guid]::NewGuid().ToString('N')
   $job=[ordered]@{operation=if($Action -eq 'inspect'){'inspect_copy'}else{'edit_batch'};source=$f.FullName;source_sha256=$pin;host_pid=[int]$h.pid;edits=$batch}
   if($dest){$job.output_folder=$dest.FullName};if($null -ne $xrefMap){$job.xref_pins=$xrefMap}
