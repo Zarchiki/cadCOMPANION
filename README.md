@@ -1,5 +1,7 @@
 # cadCOMPANION
 
+Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)** (Facebook Page)
+
 ## Pick your branch
 
 | Branch | Antigravity · Live COM | Codex · native DWG | Codex · offline DXF | What it does |

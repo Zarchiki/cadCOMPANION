@@ -1,5 +1,7 @@
 # cadCOMPANION คู่มือภาษาไทย
 
+สนับสนุนโดยเพจ Facebook **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)**
+
 ## เลือก branch ให้ตรงกับงาน
 
 | Branch | Antigravity · Live COM | Codex · แก้ DWG ใน AutoCAD | Codex · DXF ออฟไลน์ | ฟีเจอร์หลัก |
