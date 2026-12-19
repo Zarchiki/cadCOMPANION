@@ -2,28 +2,28 @@
 
 สนับสนุนโดยเพจ Facebook **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)**
 
-## เลือก branch ให้ตรงกับงาน
+## เลือกวิธีทำงาน
 
-| Branch | Antigravity · Live COM | Codex · แก้ DWG ใน AutoCAD | Codex · DXF ออฟไลน์ | ฟีเจอร์หลัก |
+| Branch / build | Antigravity · Live COM | Codex · แก้ DWG ใน AutoCAD | Codex · DXF ออฟไลน์ | ฟีเจอร์หลัก |
 |---|---|---|---|---|
 | [main](https://github.com/Zarchiki/cadCOMPANION/tree/main) | ✅ | — ต่อ Live COM ตรงจาก sandbox ไม่ได้ | ✅ อ่านอย่างเดียว | อ่าน แก้แบบ และพล็อตผ่าน COM; ตรวจ DXF แยกแบบออฟไลน์ |
 | [dotnet · 0.8.1 RC](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet/rc-0.8.1) | ใช้ main | ✅ คิว .NET | ใช้ main | แก้ DWG ที่บันทึกแล้ว สร้าง revision ใหม่และเปิดตรวจ ไม่รวมการพล็อต PDF อัตโนมัติ |
-| [dotnet · query-dev](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet/query-dev) | ใช้ main | ✅ คิวทดสอบแยก | ใช้ main | ค้นหาวัตถุ แก้ Layer และ Freeze/Thaw ราย Viewport ทดลองพล็อต PDF A3 |
+| [main · .NET 0.8.2 RC](dotnet/rc-0.8.2/README.md) | ใช้ main | ✅ คิวทดสอบแยก | ใช้ main | บันทึก DWG เป็น revision ใหม่ ค้นหาวัตถุ แก้ Layer และ Freeze/Thaw ราย Viewport ทดลองพล็อต PDF A3 |
 
-ทดสอบ query-dev ใน AutoCAD 2026 ด้วยแบบทดลองหนึ่ง Layout ได้ PDF A3 แนวนอนหนึ่งหน้า มาตราส่วนพล็อต 1:1 ยังไม่ได้ยืนยันการพล็อตหลาย Layout หรือกระดาษขนาดอื่น ต้องบิลด์ DEV แยกและห้ามโหลดพร้อม Writer ที่ใช้งานอยู่
+ทดสอบ 0.8.2 RC ใน AutoCAD 2026 ด้วยแบบทดลองหนึ่ง Layout ได้ PDF A3 แนวนอนหนึ่งหน้า มาตราส่วนพล็อต 1:1 ยังไม่ได้ยืนยันการพล็อตหลาย Layout หรือกระดาษขนาดอื่น ต้องบิลด์ RC แยกและห้ามโหลดพร้อม Writer ที่ใช้งานอยู่
 
-> **Using Codex for native DWG editing? Use [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
+> **Using Codex for native DWG editing? Use [cadCompanion .NET](dotnet/README.md).** This `main` branch does not provide Live COM access from sandboxed Codex. Its offline DXF route is still available for read-only inspection.
 >
-> **ถ้าใช้ Codex แก้ไฟล์ DWG ใน AutoCAD ให้ใช้ [cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet)** เพราะ `main` ต่อ Live COM ตรงจาก sandbox ของ Codex ไม่ได้ ส่วนการอ่าน DXF ออฟไลน์ยังใช้ได้
+> **ถ้าใช้ Codex แก้ไฟล์ DWG ใน AutoCAD ให้ใช้ [cadCompanion .NET](dotnet/README.md)** เพราะ `main` ต่อ Live COM ตรงจาก sandbox ของ Codex ไม่ได้ ส่วนการอ่าน DXF ออฟไลน์ยังใช้ได้
 
-[English](README.md) · [วิธี build ตัวเสริม .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet)
+[English](README.md) · [วิธี build ตัวเสริม .NET](dotnet/README.md)
 
 ## เลือกวิธีเชื่อมต่อ
 
 | วิธี | ใช้เมื่อ | ถ้าใช้ไม่ได้ |
 |---|---|---|
 | **1. Desktop MCP / Live COM** | ต้องอ่านหรือแก้ DWG และพล็อต Layout ใน AutoCAD ที่เปิดอยู่ ผ่านเครื่องมือที่ได้รับอนุญาตบน Windows Desktop เดียวกัน | ถ้า COM มองไม่เห็น AutoCAD ให้ใช้วิธี 2 สำหรับงานทดลองที่รองรับ ถ้าเป็นงานโครงการจริงให้ผู้ควบคุมตรวจผ่าน Desktop ที่ได้รับอนุญาต |
-| **2. cadCompanion .NET** | ใช้สาขา dotnet สำหรับ Codex ที่ต่อ Live COM จาก sandbox ไม่ได้ ไม่ต้องลงทะเบียนไฟล์ และเซฟออกเป็น revision ใหม่ | ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน การพล็อต PDF A3 อัตโนมัติอยู่ใน query-dev เท่านั้น |
+| **2. cadCompanion .NET** | ใช้ .NET สำหรับ Codex ที่ต่อ Live COM จาก sandbox ไม่ได้ ไม่ต้องลงทะเบียนไฟล์ และเซฟออกเป็น revision ใหม่ | ต้องเปิด AutoCAD และโหลดปลั๊กอินก่อน ใช้ 0.8.2 RC สำหรับพล็อต PDF A3 ผ่านคิว |
 | **ทางสำรอง อ่าน DXF ออฟไลน์** | ทั้งสองวิธีใช้ไม่ได้ หรือต้องการตรวจข้อมูลโดยไม่เปิด AutoCAD | ใช้ DXF สำเนาที่ได้รับอนุญาต งานเขียน DWG และพล็อตจริงยังคง HOLD |
 
 **ก่อนเปลี่ยนวิธี** ตรวจสถานะคิว ใบรับงาน ไฟล์ที่เกิดขึ้น และ handle ของวัตถุเดิมก่อนเสมอ ห้ามส่งงานเขียนซ้ำโดยอัตโนมัติ หากระบบแจ้งว่า AutoCAD กำลังทำงาน ให้รอคำสั่งเดิมจบก่อน ห้ามให้สองตัวเขียนไฟล์เดียวกันพร้อมกัน
@@ -58,9 +58,9 @@
 
 ## วิธี 2 ใช้ cadCompanion .NET
 
-เหมาะกับ Codex ที่รันใน sandbox และต่อ Live COM โดยตรงไม่ได้ ให้ปลั๊กอินทำงานภายใน AutoCAD 2026 และรับงานผ่านคิวไฟล์ในเครื่อง ไม่ต้องลงทะเบียน DWG ล่วงหน้า ใช้คำสั่งแก้แบบที่รองรับและเซฟเป็น revision ใหม่ ไม่ทับต้นฉบับ สาขานี้บิลด์แยกจากรุ่นเสถียร 1.3.0 บน main โดย 0.8.1 RC ไม่รวมการพล็อต PDF อัตโนมัติ
+เหมาะกับ Codex ที่รันใน sandbox และต่อ Live COM โดยตรงไม่ได้ ให้ปลั๊กอินทำงานภายใน AutoCAD 2026 และรับงานผ่านคิวไฟล์ในเครื่อง ไม่ต้องลงทะเบียน DWG ล่วงหน้า ใช้คำสั่งแก้แบบที่รองรับและเซฟเป็น revision ใหม่ ไม่ทับต้นฉบับ ส่วน .NET บิลด์แยกจากรุ่นเสถียร 1.3.0 บน main โดย 0.8.1 RC ไม่รวมการพล็อต PDF อัตโนมัติ
 
-เปิด [คู่มือ cadCompanion .NET](https://github.com/Zarchiki/cadCOMPANION/tree/dotnet/dotnet) เพื่อดูวิธีบิลด์ โหลดปลั๊กอิน และส่งงาน AutoCAD ต้องเปิดอยู่ก่อน ไม่ต้องลดข้อกำหนดความปลอดภัยเพื่อเชื่อมต่อ
+เปิด [คู่มือ cadCompanion .NET](dotnet/README.md) เพื่อดูวิธีบิลด์ โหลดปลั๊กอิน และส่งงาน AutoCAD ต้องเปิดอยู่ก่อน ไม่ต้องลดข้อกำหนดความปลอดภัยเพื่อเชื่อมต่อ
 
 <a id="offline-dxf"></a>
 
