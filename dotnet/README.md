@@ -1,4 +1,8 @@
-# cadCOMPANION .NET 0.8.2 RC
+# cadCOMPANION .NET
+
+Current: [R0.8.3 source and reproducible build](r0.8.3/README.md).
+
+## Historical 0.8.2 RC guide
 
 Supported by **[Based on True Scale](https://www.facebook.com/BasedOnTrueScale)** (Facebook Page)
 

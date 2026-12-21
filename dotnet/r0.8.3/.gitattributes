@@ -1,0 +1,3 @@
+*.cs -text
+Client/* -text
+*.xml -text
